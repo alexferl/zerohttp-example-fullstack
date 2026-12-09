@@ -1,0 +1,61 @@
+# Copy this file to config.toml, or pass it explicitly with
+# --config path/to/config.toml. The server also reads CONFIG, then searches
+# ., /etc/zerohttp-example-fullstack/, and $HOME/.config/zerohttp-example-fullstack.
+
+[server]
+addr = "localhost:8080"
+# dev_mode defaults to true for loopback addresses and false otherwise.
+# dev_mode = true
+# secure_cookies defaults to true outside development.
+# secure_cookies = false
+trust_proxy_headers = false
+# Disable when a reverse proxy or load balancer in front compresses responses.
+compress_enabled = true
+
+[auth]
+# Required when development mode is off. Both must be at least 32 bytes.
+# jwt_secret = "change-me-to-a-random-32-byte-value"
+# csrf_key = "change-me-to-a-random-32-byte-value"
+access_token_ttl = "15m"
+refresh_token_ttl = "168h"
+
+[redis]
+# Set url to share revocation and rate limits across instances.
+# url = "redis://localhost:6379/0"
+key_prefix = "zerohttp-example-fullstack:"
+
+[mongo]
+# Set url to use the MongoDB data store instead of the in-memory one. The URL
+# needs a replica set (see compose.yaml): the driver requires one for topology
+# discovery and transactions.
+# url = "mongodb://localhost:27017/?replicaSet=rs0&directConnection=true"
+database = "zerohttp-example-fullstack"
+
+[metrics]
+# Metrics are served on a separate listener, bound to loopback by default so
+# they are not exposed to the internet.
+enabled = true
+addr = "localhost:9090"
+
+[tracer]
+# Tracing exports over OTLP/gRPC. compose.yaml runs a Jaeger collector.
+# insecure stays false by default; set it true only for a plaintext collector
+# such as the bundled Jaeger.
+enabled = false
+endpoint = "localhost:4317"
+insecure = false
+
+[pprof]
+# Runtime profiling. Disabled by default; basic auth is on when enabled and
+# the password is auto-generated unless set here.
+enabled = false
+# username = "pprof"
+# password = "change-me"
+
+[rate_limit]
+# Requests per window per client key. 0 uses the default. A negative
+# public_rate disables the public tier.
+public_rate = 600
+public_window = "1m"
+auth_rate = 60
+auth_window = "1m"

@@ -1,0 +1,25 @@
+# Ignore everything, then allow only the inputs the Dockerfile needs.
+*
+!go.mod
+!go.sum
+!cmd/
+!cmd/**
+!internal/
+!internal/**
+!config.docker.toml
+
+# Frontend sources. web/dist, web/node_modules, and web/coverage are build
+# outputs and are created inside the image.
+!web/
+!web/embed.go
+!web/index.html
+!web/package.json
+!web/package-lock.json
+!web/tsconfig.json
+!web/vite.config.ts
+!web/public/
+!web/public/**
+!web/src/
+!web/src/**
+!web/test/
+!web/test/**

@@ -1,0 +1,65 @@
+services:
+  mongo:
+    image: mongo:9
+    restart: unless-stopped
+    # Single-member replica set: the driver's transactions require it, and it
+    # matches the MONGO_URL in the app environment below.
+    command: ["--replSet", "rs0", "--bind_ip_all"]
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      # Initiate the replica set on first start, then wait until this member is
+      # writable (primary) so the app never races the election.
+      test: ["CMD-SHELL", "mongosh --quiet --eval 'try { rs.status() } catch (e) { rs.initiate({_id: \"rs0\", members: [{_id: 0, host: \"localhost:27017\"}]}) }; db.hello().isWritablePrimary' | grep -q true"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+      start_period: 10s
+
+  redis:
+    image: redis:8.8-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    restart: unless-stopped
+    ports:
+      - "4317:4317"   # OTLP gRPC
+      - "4318:4318"   # OTLP HTTP
+      - "16686:16686" # Jaeger UI
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+
+  app:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      # Demo mode: development secrets and the demo account. For a real
+      # deployment set DEV_MODE=false and provide JWT_SECRET and CSRF_KEY.
+      DEV_MODE: "true"
+      MONGO_URL: mongodb://mongo:27017/?replicaSet=rs0&directConnection=true
+      MONGO_DATABASE: zerohttp-example-fullstack
+      REDIS_URL: redis://redis:6379/0
+      TRACER_ENABLED: "true"
+      TRACER_ENDPOINT: jaeger:4317
+      # The bundled collector speaks plaintext OTLP; TLS stays the default.
+      TRACER_INSECURE: "true"
+      CONFIG: /config.toml
+    depends_on:
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      jaeger:
+        condition: service_started
+
+volumes:
+  mongo-data:
