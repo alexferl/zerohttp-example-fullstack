@@ -7,24 +7,14 @@
   },
   "files": {
     "ignoreUnknown": false,
-    "includes": [
-      "**",
-      "!**/public",
-      "!**/coverage",
-      "!**/dist"
-    ]
+    "includes": ["**", "!**/public", "!**/coverage", "!**/dist"]
   },
   "formatter": {
     "enabled": true,
     "indentStyle": "space",
     "indentWidth": 2,
     "lineWidth": 120,
-    "includes": [
-      "**",
-      "!**/*.md",
-      "!**/*.yml",
-      "!**/*.yaml"
-    ]
+    "includes": ["**", "!**/*.md", "!**/*.yml", "!**/*.yaml"]
   },
   "linter": {
     "enabled": true,

@@ -15,4 +15,6 @@ repos:
       - id: pretty-format-json
         args: ["--autofix", "--indent=2", "--no-sort-keys"]
         files: \.json$
+        # Biome owns the formatting of the web subproject's JSON.
+        exclude: ^web/(biome|tsconfig)\.json$
       - id: trailing-whitespace

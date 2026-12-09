@@ -81,19 +81,6 @@ jobs:
 
   mongo:
     runs-on: ubuntu-latest
-    services:
-      mongo:
-        image: mongo:9
-        ports:
-          - 27017:27017
-        # A single-member replica set is required by the driver; initiate it
-        # from the healthcheck so the job never races the election.
-        options: >-
-          --health-cmd "mongosh --quiet --eval 'try { rs.status() } catch (e) { rs.initiate({_id: "rs0", members: [{_id: 0, host: "localhost:27017"}]}) }; db.hello().isWritablePrimary' | grep -q true"
-          --health-interval 5s
-          --health-timeout 10s
-          --health-retries 20
-          --health-start-period 10s
     steps:
       - name: Fetch Repository
         uses: actions/checkout@v7
@@ -102,6 +89,21 @@ jobs:
         uses: actions/setup-go@v7
         with:
           go-version: '1.27.x'
+
+      # GitHub service containers cannot pass --replSet as a command, so run
+      # MongoDB here and initiate the single-member replica set from a step.
+      - name: Start MongoDB
+        run: |
+          docker run -d --name mongo -p 27017:27017 mongo:9 --replSet rs0 --bind_ip_all
+          for _ in $(seq 1 60); do
+            if docker exec mongo mongosh --quiet --eval 'try { rs.status() } catch (e) { rs.initiate({_id: "rs0", members: [{_id: 0, host: "localhost:27017"}]}) }; db.hello().isWritablePrimary' | grep -q true; then
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "MongoDB replica set did not become writable" >&2
+          docker logs mongo
+          exit 1
 
       - name: Run MongoDB integration tests
         env:
