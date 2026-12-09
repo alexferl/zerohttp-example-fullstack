@@ -89,7 +89,7 @@ jobs:
         # A single-member replica set is required by the driver; initiate it
         # from the healthcheck so the job never races the election.
         options: >-
-          --health-cmd "mongosh --quiet --eval 'try { rs.status() } catch (e) { rs.initiate({_id: \"rs0\", members: [{_id: 0, host: \"localhost:27017\"}]}) }; db.hello().isWritablePrimary' | grep -q true"
+          --health-cmd "mongosh --quiet --eval 'try { rs.status() } catch (e) { rs.initiate({_id: "rs0", members: [{_id: 0, host: "localhost:27017"}]}) }; db.hello().isWritablePrimary' | grep -q true"
           --health-interval 5s
           --health-timeout 10s
           --health-retries 20
@@ -207,6 +207,8 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           file: web-coverage/lcov.info
           format: lcov
+          # The lcov paths are relative to web/ (Vite's root), not the repo root.
+          base-path: web
           flag-name: web
           parallel: true
 
