@@ -6,7 +6,6 @@ import (
 	"bytes"
 	"fmt"
 	"net"
-	"os"
 	"strings"
 	"time"
 
@@ -247,10 +246,14 @@ func Load() (Config, error) {
 		PprofPassword:         fc.Pprof.Password,
 	}
 
-	// dev_mode and secure_cookies have computed defaults, so resolve them
-	// only when a flag, environment variable, or file did not set them.
-	cfg.DevMode = resolveBool(loader, "dev-mode", "server.dev_mode", isLoopbackAddr(cfg.Addr))
-	cfg.SecureCookies = resolveBool(loader, "secure-cookies", "server.secure_cookies", !cfg.DevMode)
+	// dev_mode and secure_cookies have computed defaults, so replace the
+	// placeholders only when no flag, environment variable, or file set them.
+	if !loader.IsExplicit("server.dev_mode") {
+		cfg.DevMode = isLoopbackAddr(cfg.Addr)
+	}
+	if !loader.IsExplicit("server.secure_cookies") {
+		cfg.SecureCookies = !cfg.DevMode
+	}
 
 	if cfg.DevMode {
 		if len(cfg.JWTSecret) == 0 {
@@ -317,17 +320,6 @@ func defaultFileConfig() fileConfig {
 			AuthWindow:   DefaultRateWindow,
 		},
 	}
-}
-
-// resolveBool returns an explicitly configured boolean, or fallback when the
-// flag, environment variable, and config file all leave it unset.
-func resolveBool(loader *zcconfig.Loader, flag, key string, fallback bool) bool {
-	if loader.FlagSet().Changed(flag) ||
-		os.Getenv(loader.EnvName(key)) != "" ||
-		loader.Viper().InConfig(key) {
-		return loader.GetBool(key)
-	}
-	return fallback
 }
 
 // isLoopbackAddr reports whether addr points at a loopback interface. It
