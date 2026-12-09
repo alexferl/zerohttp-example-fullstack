@@ -166,7 +166,7 @@ jobs:
 
       - name: Smoke test image
         run: |
-          docker run -d --name spa-smoke -p 8080:8080 -e DEV_MODE=true zerohttp-example-fullstack:ci
+          docker run -d --name spa-smoke -p 8080:8080 -e FULLSTACK_SERVER_DEV_MODE=true zerohttp-example-fullstack:ci
           for _ in $(seq 1 30); do
             if curl -fsS http://localhost:8080/livez >/dev/null; then break; fi
             sleep 1

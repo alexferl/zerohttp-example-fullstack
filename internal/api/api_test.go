@@ -21,6 +21,24 @@ import (
 	web "github.com/alexferl/zerohttp-example-fullstack/web"
 )
 
+func newServer(t *testing.T, cfg config.Config) http.Handler {
+	t.Helper()
+	handler, err := api.New(cfg)
+	if err != nil {
+		t.Fatalf("api.New: %v", err)
+	}
+	return handler
+}
+
+func newServerWithOptions(t *testing.T, cfg config.Config, opts api.Options) http.Handler {
+	t.Helper()
+	handler, err := api.NewWithOptions(cfg, opts)
+	if err != nil {
+		t.Fatalf("api.NewWithOptions: %v", err)
+	}
+	return handler
+}
+
 const csrfHeader = httpx.HeaderXCSRFToken
 
 func testConfig() config.Config {
@@ -48,7 +66,7 @@ type client struct {
 
 func newClient(t *testing.T) *client {
 	t.Helper()
-	return newClientWithHandler(t, api.New(testConfig()))
+	return newClientWithHandler(t, newServer(t, testConfig()))
 }
 
 // newClientWithHandler lets several clients share one server and store, so
@@ -125,7 +143,7 @@ func (c *client) login(email, password string) {
 }
 
 func TestHealthEndpoints(t *testing.T) {
-	handler := api.New(testConfig())
+	handler := newServer(t, testConfig())
 	for _, path := range []string{"/livez", "/readyz", "/startupz"} {
 		w := zhtest.Serve(handler, zhtest.NewRequest(http.MethodGet, path).Build())
 		zhtest.AssertWith(t, w).Status(http.StatusOK)
@@ -141,7 +159,7 @@ func TestPprofRequiresAuthWhenEnabled(t *testing.T) {
 	cfg.PprofUsername = "pprof"
 	cfg.PprofPassword = "secret"
 
-	handler := api.New(cfg)
+	handler := newServer(t, cfg)
 
 	// pprof only accepts loopback clients by default; emulate one.
 	unauthorized := httptest.NewRequest(http.MethodGet, "/debug/pprof/", nil)
@@ -166,7 +184,7 @@ func TestCompressionCanBeDisabled(t *testing.T) {
 	for _, path := range paths {
 		enabled := httptest.NewRequest(http.MethodGet, path, nil)
 		enabled.Header.Set("Accept-Encoding", "gzip")
-		w := zhtest.Serve(api.New(testConfig()), enabled)
+		w := zhtest.Serve(newServer(t, testConfig()), enabled)
 		if got := w.Header().Get("Content-Encoding"); got != "gzip" {
 			t.Errorf("%s: Content-Encoding with compression on = %q, want gzip", path, got)
 		}
@@ -175,7 +193,7 @@ func TestCompressionCanBeDisabled(t *testing.T) {
 		cfg.CompressEnabled = false
 		disabled := httptest.NewRequest(http.MethodGet, path, nil)
 		disabled.Header.Set("Accept-Encoding", "gzip")
-		w = zhtest.Serve(api.New(cfg), disabled)
+		w = zhtest.Serve(newServer(t, cfg), disabled)
 		if got := w.Header().Get("Content-Encoding"); got != "" {
 			t.Errorf("%s: Content-Encoding with compression off = %q, want none", path, got)
 		}
@@ -183,7 +201,7 @@ func TestCompressionCanBeDisabled(t *testing.T) {
 }
 
 func TestNotesRequireAuthentication(t *testing.T) {
-	w := zhtest.Serve(api.New(testConfig()), zhtest.NewRequest(http.MethodGet, "/api/notes").Build())
+	w := zhtest.Serve(newServer(t, testConfig()), zhtest.NewRequest(http.MethodGet, "/api/notes").Build())
 	zhtest.AssertWith(t, w).Status(http.StatusUnauthorized)
 }
 
@@ -204,7 +222,7 @@ func TestMutatingRequestsRequireCSRF(t *testing.T) {
 }
 
 func TestAPIResponsesAreUncacheable(t *testing.T) {
-	w := zhtest.Serve(api.New(testConfig()), zhtest.NewRequest(http.MethodGet, "/api/csrf").Build())
+	w := zhtest.Serve(newServer(t, testConfig()), zhtest.NewRequest(http.MethodGet, "/api/csrf").Build())
 	zhtest.AssertWith(t, w).Status(http.StatusOK)
 
 	if got := w.Header().Get(httpx.HeaderCacheControl); !strings.Contains(got, httpx.CacheControlNoStore) {
@@ -330,7 +348,7 @@ func TestNoteLifecycle(t *testing.T) {
 func TestNotesAreIsolatedBetweenUsers(t *testing.T) {
 	// Both clients share one server, so this exercises the handler's owner
 	// scoping instead of two separate stores.
-	handler := api.New(testConfig())
+	handler := newServer(t, testConfig())
 
 	alice := newClientWithHandler(t, handler)
 	alice.bootstrapCSRF()
@@ -438,7 +456,7 @@ func TestSPAFallbackServesIndex(t *testing.T) {
 		t.Skip("frontend not built; run `make build-web` to exercise the embedded SPA")
 	}
 
-	w := zhtest.Serve(api.New(testConfig()), zhtest.NewRequest(http.MethodGet, "/some/client/route").Build())
+	w := zhtest.Serve(newServer(t, testConfig()), zhtest.NewRequest(http.MethodGet, "/some/client/route").Build())
 	zhtest.AssertWith(t, w).Status(http.StatusOK)
 	if ct := w.Header().Get("Content-Type"); !strings.HasPrefix(ct, "text/html") {
 		t.Fatalf("content type = %q, want text/html", ct)
@@ -449,12 +467,12 @@ func TestSPAFallbackServesIndex(t *testing.T) {
 }
 
 func TestAPIUnknownPathDoesNotFallBackToSPA(t *testing.T) {
-	w := zhtest.Serve(api.New(testConfig()), zhtest.NewRequest(http.MethodGet, "/api/does-not-exist").Build())
+	w := zhtest.Serve(newServer(t, testConfig()), zhtest.NewRequest(http.MethodGet, "/api/does-not-exist").Build())
 	zhtest.AssertWith(t, w).Status(http.StatusNotFound)
 }
 
 func TestOpenAPIDocument(t *testing.T) {
-	w := zhtest.Serve(api.New(testConfig()), zhtest.NewRequest(http.MethodGet, "/api/openapi.json").Build())
+	w := zhtest.Serve(newServer(t, testConfig()), zhtest.NewRequest(http.MethodGet, "/api/openapi.json").Build())
 	zhtest.AssertWith(t, w).Status(http.StatusOK)
 
 	var doc struct {
@@ -612,7 +630,7 @@ func TestListNotesRejectsZeroLimit(t *testing.T) {
 }
 
 func TestAPIRootDoesNotFallBackToSPA(t *testing.T) {
-	handler := api.New(testConfig())
+	handler := newServer(t, testConfig())
 	for _, path := range []string{"/api", "/api/"} {
 		w := zhtest.Serve(handler, zhtest.NewRequest(http.MethodGet, path).Build())
 		zhtest.AssertWith(t, w).Status(http.StatusNotFound)
@@ -626,7 +644,7 @@ func TestHSTSWithSecureCookies(t *testing.T) {
 	req := zhtest.NewRequest(http.MethodGet, "/livez").
 		WithHeader("X-Forwarded-Proto", "https").
 		Build()
-	w := zhtest.Serve(api.New(cfg), req)
+	w := zhtest.Serve(newServer(t, cfg), req)
 	if got := w.Header().Get("Strict-Transport-Security"); !strings.Contains(got, "max-age=") {
 		t.Fatalf("Strict-Transport-Security = %q, want HSTS", got)
 	}
@@ -635,7 +653,7 @@ func TestHSTSWithSecureCookies(t *testing.T) {
 	req = zhtest.NewRequest(http.MethodGet, "/livez").
 		WithHeader("X-Forwarded-Proto", "https").
 		Build()
-	w = zhtest.Serve(api.New(testConfig()), req)
+	w = zhtest.Serve(newServer(t, testConfig()), req)
 	if got := w.Header().Get("Strict-Transport-Security"); got != "" {
 		t.Fatalf("Strict-Transport-Security = %q, want none", got)
 	}
@@ -645,7 +663,7 @@ func TestDemoAccountSeededOnlyInDevMode(t *testing.T) {
 	cfg := testConfig()
 	cfg.DevMode = false
 
-	c := newClientWithHandler(t, api.New(cfg))
+	c := newClientWithHandler(t, newServer(t, cfg))
 	c.bootstrapCSRF()
 	w := c.do(http.MethodPost, "/api/auth/login",
 		map[string]string{"email": "demo@example.com", "password": "password123"},
@@ -684,7 +702,7 @@ func (denyRateLimitStore) CheckAndRecord(context.Context, string, time.Time) (bo
 func (denyRateLimitStore) Close() error { return nil }
 
 func TestInjectedRateLimitStore(t *testing.T) {
-	handler := api.NewWithOptions(testConfig(), api.Options{RateLimitStore: denyRateLimitStore{}})
+	handler := newServerWithOptions(t, testConfig(), api.Options{RateLimitStore: denyRateLimitStore{}})
 	c := newClientWithHandler(t, handler)
 	c.bootstrapCSRF()
 
@@ -697,7 +715,7 @@ func TestTrustedProxyRateLimitKeys(t *testing.T) {
 	cfg := testConfig()
 	cfg.TrustProxyHeaders = true
 
-	c := newClientWithHandler(t, api.New(cfg))
+	c := newClientWithHandler(t, newServer(t, cfg))
 	c.bootstrapCSRF()
 
 	var w *httptest.ResponseRecorder
@@ -751,7 +769,7 @@ func (f *failingRevocation) Consume(_ context.Context, jti string, _ time.Durati
 func (f *failingRevocation) Close() error { return nil }
 
 func TestLogoutKeepsCookiesWhenRevocationFails(t *testing.T) {
-	handler := api.NewWithOptions(testConfig(), api.Options{
+	handler := newServerWithOptions(t, testConfig(), api.Options{
 		Revocation: &failingRevocation{revokeErr: errors.New("redis unavailable")},
 	})
 	c := newClientWithHandler(t, handler)
@@ -770,7 +788,7 @@ func TestLogoutKeepsCookiesWhenRevocationFails(t *testing.T) {
 }
 
 func TestRefreshReturnsServerErrorWhenConsumeFails(t *testing.T) {
-	handler := api.NewWithOptions(testConfig(), api.Options{
+	handler := newServerWithOptions(t, testConfig(), api.Options{
 		Revocation: &failingRevocation{consumeErr: errors.New("redis unavailable")},
 	})
 	c := newClientWithHandler(t, handler)
@@ -818,7 +836,7 @@ func TestStaticCacheAndETag(t *testing.T) {
 		t.Skip("no built asset files")
 	}
 
-	handler := api.New(testConfig())
+	handler := newServer(t, testConfig())
 	path := "/assets/" + name
 
 	w := zhtest.Serve(handler, zhtest.NewRequest(http.MethodGet, path).Build())

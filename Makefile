@@ -110,10 +110,10 @@ update-deps: tidy
 docker-build:
 	docker build -t zerohttp-example-fullstack .
 
-# The image refuses to start without JWT_SECRET/CSRF_KEY unless DEV_MODE=true.
+# The image refuses to start without FULLSTACK_AUTH_JWT_SECRET/FULLSTACK_AUTH_CSRF_KEY unless FULLSTACK_SERVER_DEV_MODE=true.
 # This target runs the demo with the development defaults.
 docker-run:
-	docker run --name zerohttp-example-fullstack -p 8080:8080 --rm -e DEV_MODE=true zerohttp-example-fullstack
+	docker run --name zerohttp-example-fullstack -p 8080:8080 --rm -e FULLSTACK_SERVER_DEV_MODE=true zerohttp-example-fullstack
 
 # Demo stack with Redis-backed revocation and rate limiting.
 compose-up:

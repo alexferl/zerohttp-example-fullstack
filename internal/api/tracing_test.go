@@ -33,7 +33,7 @@ func (r *spanRecorder) names() []string {
 
 func TestServerInstallsTracingFromOptions(t *testing.T) {
 	rec := &spanRecorder{}
-	handler := api.NewWithOptions(testConfig(), api.Options{Tracer: rec})
+	handler := newServerWithOptions(t, testConfig(), api.Options{Tracer: rec})
 
 	w := zhtest.Serve(handler, zhtest.NewRequest(http.MethodGet, "/api/csrf").Build())
 	zhtest.AssertWith(t, w).Status(http.StatusOK)

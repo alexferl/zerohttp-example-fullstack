@@ -1,5 +1,6 @@
-# Container defaults. Secrets stay in the environment (JWT_SECRET, CSRF_KEY);
-# the image fails closed unless DEV_MODE=true is also set.
+# Container defaults. Secrets stay in the environment
+# (FULLSTACK_AUTH_JWT_SECRET, FULLSTACK_AUTH_CSRF_KEY); the image fails closed
+# unless FULLSTACK_SERVER_DEV_MODE=true is also set.
 
 [server]
 addr = "0.0.0.0:8080"

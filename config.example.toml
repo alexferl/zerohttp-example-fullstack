@@ -1,6 +1,6 @@
 # Copy this file to config.toml, or pass it explicitly with
-# --config path/to/config.toml. The server also reads CONFIG, then searches
-# ., /etc/zerohttp-example-fullstack/, and $HOME/.config/zerohttp-example-fullstack.
+# --config path/to/config.toml. The server also reads FULLSTACK_CONFIG, then
+# searches ., /etc/fullstack/, and $HOME/.config/fullstack.
 
 [server]
 addr = "localhost:8080"
@@ -42,6 +42,7 @@ addr = "localhost:9090"
 # insecure stays false by default; set it true only for a plaintext collector
 # such as the bundled Jaeger.
 enabled = false
+service_name = "fullstack"
 endpoint = "localhost:4317"
 insecure = false
 

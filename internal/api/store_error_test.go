@@ -62,7 +62,7 @@ func (s *failingStore) NoteByID(ctx context.Context, userID, id string) (store.N
 // produce a 4xx; anything else must surface as a 500.
 func TestStoreFailuresReturnServerErrors(t *testing.T) {
 	data := &failingStore{DataStore: store.NewMemory()}
-	handler := api.NewWithOptions(testConfig(), api.Options{DataStore: data})
+	handler := newServerWithOptions(t, testConfig(), api.Options{DataStore: data})
 	c := newClientWithHandler(t, handler)
 	c.bootstrapCSRF()
 	c.login("demo@example.com", "password123")

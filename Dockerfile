@@ -36,7 +36,7 @@ FROM gcr.io/distroless/static-debian13:nonroot
 COPY --from=builder /build/server /server
 COPY config.docker.toml /config.toml
 
-ENV CONFIG=/config.toml
+ENV FULLSTACK_CONFIG=/config.toml
 
 EXPOSE 8080
 

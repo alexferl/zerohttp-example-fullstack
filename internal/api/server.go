@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -56,7 +57,7 @@ type Options struct {
 }
 
 // New builds the application server with in-process dependencies.
-func New(cfg config.Config) *zh.Server {
+func New(cfg config.Config) (*zh.Server, error) {
 	return NewWithOptions(cfg, Options{})
 }
 
@@ -64,8 +65,8 @@ func New(cfg config.Config) *zh.Server {
 //
 // Everything is wired here so main stays small and tests can build the same
 // server without opening a listener. main passes Redis-backed stores when
-// REDIS_URL is configured.
-func NewWithOptions(cfg config.Config, opts Options) *zh.Server {
+// Redis is configured.
+func NewWithOptions(cfg config.Config, opts Options) (*zh.Server, error) {
 	securityHeaders := securityheaders.Config{
 		// The SPA ships prebuilt JS and CSS from the same origin, so no
 		// inline script or style is needed.
@@ -181,7 +182,7 @@ func NewWithOptions(cfg config.Config, opts Options) *zh.Server {
 	}
 	if cfg.DevMode {
 		if err := seed(context.Background(), data); err != nil {
-			panic("seed demo data: " + err.Error())
+			return nil, fmt.Errorf("seed demo data: %w", err)
 		}
 	}
 
@@ -302,7 +303,7 @@ func NewWithOptions(cfg config.Config, opts Options) *zh.Server {
 
 	doc, err := openapi.Collect(app, openapi.Config{
 		Info: openapi.Info{
-			Title: "zerohttp-example-fullstack",
+			Title: config.AppName,
 			Description: "A full-stack starter with a Solid SPA and a zerohttp JSON API. " +
 				"Authentication uses HttpOnly cookies; the same JWT is also accepted " +
 				"as an Authorization: Bearer header for non-browser clients. " +
@@ -332,7 +333,7 @@ func NewWithOptions(cfg config.Config, opts Options) *zh.Server {
 		},
 	})
 	if err != nil {
-		panic("collect openapi: " + err.Error())
+		return nil, fmt.Errorf("collect openapi: %w", err)
 	}
 	app.GET("/api/openapi.json", doc.Handler())
 
@@ -341,7 +342,7 @@ func NewWithOptions(cfg config.Config, opts Options) *zh.Server {
 	// Missing API and asset paths return 404 instead of the app shell.
 	app.Static(web.Dist, "dist", true, "/api/", "/assets/")
 
-	return app
+	return app, nil
 }
 
 // seed fills the store with a demo account the Login page suggests. It is

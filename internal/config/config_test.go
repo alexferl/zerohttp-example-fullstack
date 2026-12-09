@@ -2,6 +2,7 @@ package config
 
 import (
 	"bytes"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,14 +12,26 @@ import (
 
 const testSecret = "0123456789abcdef0123456789abcdef"
 
+func envName(key string) string {
+	return envPrefix + "_" + key
+}
+
 func clearEnv(t *testing.T) {
 	t.Helper()
 	for _, key := range []string{
-		"ADDR", "DEV_MODE", "JWT_SECRET", "CSRF_KEY",
-		"ACCESS_TOKEN_TTL", "REFRESH_TOKEN_TTL", "SECURE_COOKIES",
-		"TRUST_PROXY_HEADERS", "REDIS_URL", "REDIS_KEY_PREFIX", "CONFIG",
+		"SERVER_ADDR", "SERVER_DEV_MODE", "SERVER_SECURE_COOKIES",
+		"SERVER_TRUST_PROXY_HEADERS", "SERVER_COMPRESS_ENABLED",
+		"AUTH_JWT_SECRET", "AUTH_CSRF_KEY", "AUTH_ACCESS_TOKEN_TTL",
+		"AUTH_REFRESH_TOKEN_TTL",
+		"REDIS_URL", "REDIS_KEY_PREFIX", "MONGO_URL", "MONGO_DATABASE",
+		"METRICS_ENABLED", "METRICS_ADDR",
+		"TRACER_ENABLED", "TRACER_SERVICE_NAME", "TRACER_ENDPOINT", "TRACER_INSECURE",
+		"RATE_LIMIT_PUBLIC_RATE", "RATE_LIMIT_PUBLIC_WINDOW",
+		"RATE_LIMIT_AUTH_RATE", "RATE_LIMIT_AUTH_WINDOW",
+		"PPROF_ENABLED", "PPROF_USERNAME", "PPROF_PASSWORD",
+		"CONFIG",
 	} {
-		t.Setenv(key, "")
+		t.Setenv(envName(key), "")
 	}
 }
 
@@ -27,7 +40,7 @@ func withArgs(t *testing.T, args ...string) {
 	t.Helper()
 	old := os.Args
 	t.Cleanup(func() { os.Args = old })
-	os.Args = args
+	os.Args = append([]string{AppName}, args...)
 }
 
 // inTempDir isolates the config search paths from the checkout and the
@@ -49,9 +62,9 @@ func inTempDir(t *testing.T) string {
 
 func TestLoadDevelopmentDefaults(t *testing.T) {
 	clearEnv(t)
-	withArgs(t, "test")
+	withArgs(t)
 	inTempDir(t)
-	t.Setenv("ADDR", "localhost:8080")
+	t.Setenv(envName("SERVER_ADDR"), "localhost:8080")
 
 	cfg, err := Load()
 	if err != nil {
@@ -81,9 +94,11 @@ func TestLoadDevelopmentDefaults(t *testing.T) {
 	if !cfg.MetricsEnabled || cfg.MetricsAddr != DefaultMetricsAddr {
 		t.Errorf("Metrics = %v/%q, want true/%q", cfg.MetricsEnabled, cfg.MetricsAddr, DefaultMetricsAddr)
 	}
-	if cfg.TracerEnabled || cfg.TracerInsecure || cfg.TracerEndpoint != DefaultTracerEndpoint {
-		t.Errorf("Tracer = %v/%v/%q, want false/false/%q",
-			cfg.TracerEnabled, cfg.TracerInsecure, cfg.TracerEndpoint, DefaultTracerEndpoint)
+	if cfg.TracerEnabled || cfg.TracerInsecure ||
+		cfg.TracerServiceName != DefaultTracerServiceName || cfg.TracerEndpoint != DefaultTracerEndpoint {
+		t.Errorf("Tracer = %v/%v/%q/%q, want false/false/%q/%q",
+			cfg.TracerEnabled, cfg.TracerInsecure, cfg.TracerServiceName, cfg.TracerEndpoint,
+			DefaultTracerServiceName, DefaultTracerEndpoint)
 	}
 	if !cfg.CompressEnabled {
 		t.Error("CompressEnabled = false, want true by default")
@@ -103,11 +118,11 @@ func TestLoadDevelopmentDefaults(t *testing.T) {
 
 func TestLoadLoopbackAddresses(t *testing.T) {
 	clearEnv(t)
-	withArgs(t, "test")
+	withArgs(t)
 	inTempDir(t)
 
 	for _, addr := range []string{"localhost:8080", "127.0.0.1:8080", "[::1]:8080"} {
-		t.Setenv("ADDR", addr)
+		t.Setenv(envName("SERVER_ADDR"), addr)
 
 		cfg, err := Load()
 		if err != nil {
@@ -121,26 +136,26 @@ func TestLoadLoopbackAddresses(t *testing.T) {
 
 func TestLoadProductionRequiresSecrets(t *testing.T) {
 	clearEnv(t)
-	withArgs(t, "test")
+	withArgs(t)
 	inTempDir(t)
-	t.Setenv("ADDR", "0.0.0.0:8080")
+	t.Setenv(envName("SERVER_ADDR"), "0.0.0.0:8080")
 
 	_, err := Load()
 	if err == nil {
 		t.Fatal("Load succeeded without production secrets")
 	}
-	if !strings.Contains(err.Error(), "JWT_SECRET is required") {
-		t.Fatalf("error = %q, want a JWT_SECRET requirement", err)
+	if !strings.Contains(err.Error(), "FULLSTACK_AUTH_JWT_SECRET is required") {
+		t.Fatalf("error = %q, want a FULLSTACK_AUTH_JWT_SECRET requirement", err)
 	}
 }
 
 func TestLoadProductionWithSecrets(t *testing.T) {
 	clearEnv(t)
-	withArgs(t, "test")
+	withArgs(t)
 	inTempDir(t)
-	t.Setenv("ADDR", "0.0.0.0:8080")
-	t.Setenv("JWT_SECRET", testSecret)
-	t.Setenv("CSRF_KEY", testSecret)
+	t.Setenv(envName("SERVER_ADDR"), "0.0.0.0:8080")
+	t.Setenv(envName("AUTH_JWT_SECRET"), testSecret)
+	t.Setenv(envName("AUTH_CSRF_KEY"), testSecret)
 
 	cfg, err := Load()
 	if err != nil {
@@ -156,11 +171,11 @@ func TestLoadProductionWithSecrets(t *testing.T) {
 
 func TestLoadRejectsDevelopmentSecretsOutsideDevMode(t *testing.T) {
 	clearEnv(t)
-	withArgs(t, "test")
+	withArgs(t)
 	inTempDir(t)
-	t.Setenv("ADDR", "0.0.0.0:8080")
-	t.Setenv("JWT_SECRET", string(DevelopmentJWTSecret))
-	t.Setenv("CSRF_KEY", string(DevelopmentCSRFKey))
+	t.Setenv(envName("SERVER_ADDR"), "0.0.0.0:8080")
+	t.Setenv(envName("AUTH_JWT_SECRET"), string(DevelopmentJWTSecret))
+	t.Setenv(envName("AUTH_CSRF_KEY"), string(DevelopmentCSRFKey))
 
 	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "development value") {
 		t.Fatalf("error = %v, want a development-secret rejection", err)
@@ -169,17 +184,17 @@ func TestLoadRejectsDevelopmentSecretsOutsideDevMode(t *testing.T) {
 
 func TestLoadDevModeOverride(t *testing.T) {
 	clearEnv(t)
-	withArgs(t, "test")
+	withArgs(t)
 	inTempDir(t)
-	t.Setenv("ADDR", "0.0.0.0:8080")
-	t.Setenv("DEV_MODE", "true")
+	t.Setenv(envName("SERVER_ADDR"), "0.0.0.0:8080")
+	t.Setenv(envName("SERVER_DEV_MODE"), "true")
 
 	cfg, err := Load()
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
 	if !cfg.DevMode {
-		t.Error("DevMode = false, want true from DEV_MODE")
+		t.Error("DevMode = false, want true from FULLSTACK_SERVER_DEV_MODE")
 	}
 	if cfg.SecureCookies {
 		t.Error("SecureCookies = true, want false in development")
@@ -188,24 +203,24 @@ func TestLoadDevModeOverride(t *testing.T) {
 
 func TestLoadProductionOverrideOnLoopback(t *testing.T) {
 	clearEnv(t)
-	withArgs(t, "test")
+	withArgs(t)
 	inTempDir(t)
-	t.Setenv("ADDR", "localhost:8080")
-	t.Setenv("DEV_MODE", "false")
+	t.Setenv(envName("SERVER_ADDR"), "localhost:8080")
+	t.Setenv(envName("SERVER_DEV_MODE"), "false")
 
 	if _, err := Load(); err == nil {
-		t.Fatal("Load succeeded without secrets despite DEV_MODE=false")
+		t.Fatal("Load succeeded without secrets despite FULLSTACK_SERVER_DEV_MODE=false")
 	}
 }
 
 func TestLoadSecureCookiesOverride(t *testing.T) {
 	clearEnv(t)
-	withArgs(t, "test")
+	withArgs(t)
 	inTempDir(t)
-	t.Setenv("ADDR", "0.0.0.0:8080")
-	t.Setenv("JWT_SECRET", testSecret)
-	t.Setenv("CSRF_KEY", testSecret)
-	t.Setenv("SECURE_COOKIES", "false")
+	t.Setenv(envName("SERVER_ADDR"), "0.0.0.0:8080")
+	t.Setenv(envName("AUTH_JWT_SECRET"), testSecret)
+	t.Setenv(envName("AUTH_CSRF_KEY"), testSecret)
+	t.Setenv(envName("SERVER_SECURE_COOKIES"), "false")
 
 	cfg, err := Load()
 	if err != nil {
@@ -218,9 +233,9 @@ func TestLoadSecureCookiesOverride(t *testing.T) {
 
 func TestLoadRejectsInvalidBoolean(t *testing.T) {
 	clearEnv(t)
-	withArgs(t, "test")
+	withArgs(t)
 	inTempDir(t)
-	t.Setenv("DEV_MODE", "not-a-bool")
+	t.Setenv(envName("SERVER_DEV_MODE"), "not-a-bool")
 
 	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "server.dev_mode") {
 		t.Fatalf("error = %v, want an invalid server.dev_mode value", err)
@@ -229,10 +244,10 @@ func TestLoadRejectsInvalidBoolean(t *testing.T) {
 
 func TestLoadTTLs(t *testing.T) {
 	clearEnv(t)
-	withArgs(t, "test")
+	withArgs(t)
 	inTempDir(t)
-	t.Setenv("ACCESS_TOKEN_TTL", "5m")
-	t.Setenv("REFRESH_TOKEN_TTL", "1h")
+	t.Setenv(envName("AUTH_ACCESS_TOKEN_TTL"), "5m")
+	t.Setenv(envName("AUTH_REFRESH_TOKEN_TTL"), "1h")
 
 	cfg, err := Load()
 	if err != nil {
@@ -245,9 +260,9 @@ func TestLoadTTLs(t *testing.T) {
 
 func TestLoadRejectsNonPositiveTTLs(t *testing.T) {
 	clearEnv(t)
-	withArgs(t, "test")
+	withArgs(t)
 	inTempDir(t)
-	t.Setenv("ACCESS_TOKEN_TTL", "0s")
+	t.Setenv(envName("AUTH_ACCESS_TOKEN_TTL"), "0s")
 
 	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "must be positive") {
 		t.Fatalf("error = %v, want a positive TTL requirement", err)
@@ -273,23 +288,24 @@ func TestIsLoopbackAddr(t *testing.T) {
 
 func TestLoadProxyAndRedis(t *testing.T) {
 	clearEnv(t)
-	withArgs(t, "test")
+	withArgs(t)
 	inTempDir(t)
-	t.Setenv("TRUST_PROXY_HEADERS", "true")
-	t.Setenv("REDIS_URL", "redis://localhost:6379/0")
-	t.Setenv("REDIS_KEY_PREFIX", "test:")
-	t.Setenv("MONGO_URL", "mongodb://localhost:27017/?replicaSet=rs0")
-	t.Setenv("MONGO_DATABASE", "testdb")
-	t.Setenv("METRICS_ADDR", "127.0.0.1:9091")
-	t.Setenv("TRACER_ENABLED", "true")
-	t.Setenv("TRACER_ENDPOINT", "collector:4317")
-	t.Setenv("TRACER_INSECURE", "false")
-	t.Setenv("RATE_LIMIT_PUBLIC_RATE", "10")
-	t.Setenv("RATE_LIMIT_AUTH_RATE", "3")
-	t.Setenv("PPROF_ENABLED", "true")
-	t.Setenv("PPROF_USERNAME", "profile")
-	t.Setenv("PPROF_PASSWORD", "profilepass")
-	t.Setenv("COMPRESS_ENABLED", "false")
+	t.Setenv(envName("SERVER_TRUST_PROXY_HEADERS"), "true")
+	t.Setenv(envName("REDIS_URL"), "redis://localhost:6379/0")
+	t.Setenv(envName("REDIS_KEY_PREFIX"), "test:")
+	t.Setenv(envName("MONGO_URL"), "mongodb://localhost:27017/?replicaSet=rs0")
+	t.Setenv(envName("MONGO_DATABASE"), "testdb")
+	t.Setenv(envName("METRICS_ADDR"), "127.0.0.1:9091")
+	t.Setenv(envName("TRACER_ENABLED"), "true")
+	t.Setenv(envName("TRACER_SERVICE_NAME"), "profile-service")
+	t.Setenv(envName("TRACER_ENDPOINT"), "collector:4317")
+	t.Setenv(envName("TRACER_INSECURE"), "false")
+	t.Setenv(envName("RATE_LIMIT_PUBLIC_RATE"), "10")
+	t.Setenv(envName("RATE_LIMIT_AUTH_RATE"), "3")
+	t.Setenv(envName("PPROF_ENABLED"), "true")
+	t.Setenv(envName("PPROF_USERNAME"), "profile")
+	t.Setenv(envName("PPROF_PASSWORD"), "profilepass")
+	t.Setenv(envName("SERVER_COMPRESS_ENABLED"), "false")
 
 	cfg, err := Load()
 	if err != nil {
@@ -310,14 +326,16 @@ func TestLoadProxyAndRedis(t *testing.T) {
 	if cfg.MetricsAddr != "127.0.0.1:9091" {
 		t.Errorf("MetricsAddr = %q", cfg.MetricsAddr)
 	}
-	if !cfg.TracerEnabled || cfg.TracerInsecure || cfg.TracerEndpoint != "collector:4317" {
-		t.Errorf("Tracer = %v/%v/%q", cfg.TracerEnabled, cfg.TracerInsecure, cfg.TracerEndpoint)
+	if !cfg.TracerEnabled || cfg.TracerInsecure ||
+		cfg.TracerServiceName != "profile-service" || cfg.TracerEndpoint != "collector:4317" {
+		t.Errorf("Tracer = %v/%v/%q/%q",
+			cfg.TracerEnabled, cfg.TracerInsecure, cfg.TracerServiceName, cfg.TracerEndpoint)
 	}
 	if cfg.RateLimitPublicRate != 10 || cfg.RateLimitAuthRate != 3 {
 		t.Errorf("RateLimit = %d/%d", cfg.RateLimitPublicRate, cfg.RateLimitAuthRate)
 	}
 	if cfg.CompressEnabled {
-		t.Error("CompressEnabled = true, want false from COMPRESS_ENABLED")
+		t.Error("CompressEnabled = true, want false from FULLSTACK_SERVER_COMPRESS_ENABLED")
 	}
 	if !cfg.PprofEnabled || cfg.PprofUsername != "profile" || cfg.PprofPassword != "profilepass" {
 		t.Errorf("Pprof = %v/%q/%q", cfg.PprofEnabled, cfg.PprofUsername, cfg.PprofPassword)
@@ -326,7 +344,7 @@ func TestLoadProxyAndRedis(t *testing.T) {
 
 func TestLoadConfigFile(t *testing.T) {
 	clearEnv(t)
-	withArgs(t, "test")
+	withArgs(t)
 	inTempDir(t)
 
 	content := `[server]
@@ -351,6 +369,7 @@ addr = "127.0.0.1:9092"
 
 [tracer]
 enabled = true
+service_name = "file-service"
 endpoint = "file-collector:4317"
 insecure = false
 
@@ -423,7 +442,7 @@ func TestLoadConfigFileDevMode(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			clearEnv(t)
-			withArgs(t, "test")
+			withArgs(t)
 			inTempDir(t)
 
 			content := "[server]\naddr = \"" + tc.addr + "\"\ndev_mode = " + tc.devMode + "\n"
@@ -448,7 +467,7 @@ func TestLoadConfigFileDevMode(t *testing.T) {
 
 func TestLoadConfigFileSecureCookies(t *testing.T) {
 	clearEnv(t)
-	withArgs(t, "test")
+	withArgs(t)
 	inTempDir(t)
 
 	content := `[server]
@@ -483,9 +502,9 @@ func TestLoadShippedConfigFiles(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			withArgs(t, "test", "--config", path)
+			withArgs(t, "--config", path)
 			if tc.devMode {
-				t.Setenv("DEV_MODE", "true")
+				t.Setenv(envName("SERVER_DEV_MODE"), "true")
 			}
 
 			cfg, err := Load()
@@ -499,30 +518,63 @@ func TestLoadShippedConfigFiles(t *testing.T) {
 	}
 }
 
+func TestLoadFileFromHomeConfig(t *testing.T) {
+	clearEnv(t)
+	dir := inTempDir(t)
+	homeConfig := filepath.Join(dir, ".config", AppName)
+	if err := os.MkdirAll(homeConfig, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(homeConfig, "config.toml"),
+		[]byte("[server]\naddr = \"127.0.0.1:4444\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	withArgs(t)
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if cfg.Addr != "127.0.0.1:4444" {
+		t.Errorf("Addr = %q, want the home config value", cfg.Addr)
+	}
+}
+
+func TestLoadHelp(t *testing.T) {
+	clearEnv(t)
+	inTempDir(t)
+	withArgs(t, "--help")
+
+	_, err := Load()
+	if !errors.Is(err, ErrHelp) {
+		t.Fatalf("Load error = %v, want ErrHelp", err)
+	}
+}
+
 func TestLoadConfigFromEnv(t *testing.T) {
 	clearEnv(t)
-	withArgs(t, "test")
+	withArgs(t)
 	dir := inTempDir(t)
 
 	path := filepath.Join(dir, "custom.toml")
 	if err := os.WriteFile(path, []byte("[server]\naddr = \"127.0.0.1:7777\"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("CONFIG", path)
+	t.Setenv(envName("CONFIG"), path)
 
 	cfg, err := Load()
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
 	if cfg.Addr != "127.0.0.1:7777" {
-		t.Errorf("Addr = %q, want the CONFIG file value", cfg.Addr)
+		t.Errorf("Addr = %q, want the FULLSTACK_CONFIG file value", cfg.Addr)
 	}
 }
 
 func TestLoadFlagConfigOverridesEnv(t *testing.T) {
 	clearEnv(t)
 	dir := inTempDir(t)
-	withArgs(t, "test", "--config", filepath.Join(dir, "flag.toml"))
+	withArgs(t, "--config", filepath.Join(dir, "flag.toml"))
 
 	for name, addr := range map[string]string{
 		"env.toml":  "127.0.0.1:1111",
@@ -533,7 +585,7 @@ func TestLoadFlagConfigOverridesEnv(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	t.Setenv("CONFIG", filepath.Join(dir, "env.toml"))
+	t.Setenv(envName("CONFIG"), filepath.Join(dir, "env.toml"))
 
 	cfg, err := Load()
 	if err != nil {
@@ -550,7 +602,7 @@ func TestLoadRejectsNonTOMLConfig(t *testing.T) {
 	if err := os.WriteFile(path, []byte("server:\n  addr: :8080\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	withArgs(t, "test", "--config", path)
+	withArgs(t, "--config", path)
 
 	if _, err := Load(); err == nil || !strings.Contains(err.Error(), ".toml") {
 		t.Fatalf("error = %v, want a .toml requirement", err)
@@ -560,7 +612,7 @@ func TestLoadRejectsNonTOMLConfig(t *testing.T) {
 func TestLoadMissingExplicitConfig(t *testing.T) {
 	clearEnv(t)
 	path := filepath.Join(t.TempDir(), "missing.toml")
-	withArgs(t, "test", "--config", path)
+	withArgs(t, "--config", path)
 
 	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "read config file") {
 		t.Fatalf("error = %v, want a read failure", err)
@@ -570,7 +622,7 @@ func TestLoadMissingExplicitConfig(t *testing.T) {
 func TestLoadPriorityFlagOverEnvOverFile(t *testing.T) {
 	clearEnv(t)
 	inTempDir(t)
-	withArgs(t, "test", "--addr", "127.0.0.3:3333")
+	withArgs(t, "--addr", "127.0.0.3:3333")
 
 	if err := os.WriteFile(
 		"config.toml",
@@ -579,7 +631,7 @@ func TestLoadPriorityFlagOverEnvOverFile(t *testing.T) {
 	); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("ADDR", "127.0.0.2:2222")
+	t.Setenv(envName("SERVER_ADDR"), "127.0.0.2:2222")
 
 	cfg, err := Load()
 	if err != nil {
@@ -593,7 +645,7 @@ func TestLoadPriorityFlagOverEnvOverFile(t *testing.T) {
 func TestLoadEnvOverridesFile(t *testing.T) {
 	clearEnv(t)
 	inTempDir(t)
-	withArgs(t, "test")
+	withArgs(t)
 
 	if err := os.WriteFile(
 		"config.toml",
@@ -602,7 +654,7 @@ func TestLoadEnvOverridesFile(t *testing.T) {
 	); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("ADDR", "127.0.0.2:2222")
+	t.Setenv(envName("SERVER_ADDR"), "127.0.0.2:2222")
 
 	cfg, err := Load()
 	if err != nil {
@@ -616,7 +668,7 @@ func TestLoadEnvOverridesFile(t *testing.T) {
 func TestLoadInvalidConfigFile(t *testing.T) {
 	clearEnv(t)
 	inTempDir(t)
-	withArgs(t, "test")
+	withArgs(t)
 
 	if err := os.WriteFile("config.toml", []byte("not = [valid"), 0o600); err != nil {
 		t.Fatal(err)

@@ -3,7 +3,7 @@ services:
     image: mongo:9
     restart: unless-stopped
     # Single-member replica set: the driver's transactions require it, and it
-    # matches the MONGO_URL in the app environment below.
+    # matches the FULLSTACK_MONGO_URL in the app environment below.
     command: ["--replSet", "rs0", "--bind_ip_all"]
     ports:
       - "27017:27017"
@@ -43,16 +43,18 @@ services:
       - "8080:8080"
     environment:
       # Demo mode: development secrets and the demo account. For a real
-      # deployment set DEV_MODE=false and provide JWT_SECRET and CSRF_KEY.
-      DEV_MODE: "true"
-      MONGO_URL: mongodb://mongo:27017/?replicaSet=rs0&directConnection=true
-      MONGO_DATABASE: zerohttp-example-fullstack
-      REDIS_URL: redis://redis:6379/0
-      TRACER_ENABLED: "true"
-      TRACER_ENDPOINT: jaeger:4317
+      # deployment set FULLSTACK_SERVER_DEV_MODE=false and provide
+      # FULLSTACK_AUTH_JWT_SECRET and FULLSTACK_AUTH_CSRF_KEY.
+      FULLSTACK_SERVER_DEV_MODE: "true"
+      FULLSTACK_MONGO_URL: mongodb://mongo:27017/?replicaSet=rs0&directConnection=true
+      FULLSTACK_MONGO_DATABASE: zerohttp-example-fullstack
+      FULLSTACK_REDIS_URL: redis://redis:6379/0
+      FULLSTACK_TRACER_ENABLED: "true"
+      FULLSTACK_TRACER_SERVICE_NAME: fullstack
+      FULLSTACK_TRACER_ENDPOINT: jaeger:4317
       # The bundled collector speaks plaintext OTLP; TLS stays the default.
-      TRACER_INSECURE: "true"
-      CONFIG: /config.toml
+      FULLSTACK_TRACER_INSECURE: "true"
+      FULLSTACK_CONFIG: /config.toml
     depends_on:
       mongo:
         condition: service_healthy

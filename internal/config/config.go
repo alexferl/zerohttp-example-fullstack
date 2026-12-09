@@ -17,6 +17,16 @@ import (
 	"github.com/spf13/viper"
 )
 
+// AppName is the application name. It drives the environment prefix, the
+// config file search paths, the tracing service name, and the OpenAPI title.
+const AppName = "fullstack"
+
+// envPrefix is the uppercase environment variable prefix derived from AppName.
+var envPrefix = strings.ToUpper(AppName)
+
+// ErrHelp is returned by Load when the user passes --help or -h.
+var ErrHelp = pflag.ErrHelp
+
 // Config holds the server configuration.
 type Config struct {
 	// Addr is the address the HTTP server listens on.
@@ -36,8 +46,8 @@ type Config struct {
 	RefreshTokenTTL time.Duration
 
 	// SecureCookies sets the Secure flag on auth cookies. It defaults to true
-	// outside development and may be overridden with SECURE_COOKIES or
-	// [server].secure_cookies.
+	// outside development and may be overridden with
+	// FULLSTACK_SERVER_SECURE_COOKIES or [server].secure_cookies.
 	SecureCookies bool
 
 	// CompressEnabled registers the response compression middleware. Disable it
@@ -47,8 +57,8 @@ type Config struct {
 
 	// DevMode enables development conveniences: the committed development
 	// secrets and the seeded demo account. It defaults to true when Addr is a
-	// loopback address and false otherwise. Set DEV_MODE or [server].dev_mode
-	// to override.
+	// loopback address and false otherwise. Set FULLSTACK_SERVER_DEV_MODE or
+	// [server].dev_mode to override.
 	DevMode bool
 
 	// TrustProxyHeaders makes the rate limiter key requests by the first
@@ -79,6 +89,9 @@ type Config struct {
 
 	// TracerEnabled enables OpenTelemetry tracing exported over OTLP/gRPC.
 	TracerEnabled bool
+
+	// TracerServiceName is the service.name reported to the tracing backend.
+	TracerServiceName string
 
 	// TracerEndpoint is the OTLP/gRPC collector address.
 	TracerEndpoint string
@@ -145,9 +158,10 @@ type metricsConfig struct {
 }
 
 type tracerConfig struct {
-	Enabled  bool   `mapstructure:"enabled"`
-	Endpoint string `mapstructure:"endpoint"`
-	Insecure bool   `mapstructure:"insecure"`
+	Enabled     bool   `mapstructure:"enabled"`
+	ServiceName string `mapstructure:"service_name"`
+	Endpoint    string `mapstructure:"endpoint"`
+	Insecure    bool   `mapstructure:"insecure"`
 }
 
 type rateLimitConfig struct {
@@ -173,90 +187,29 @@ var (
 
 // Default token lifetimes and settings.
 const (
-	DefaultAddr            = "localhost:8080"
-	DefaultAccessTokenTTL  = 15 * time.Minute
-	DefaultRefreshTokenTTL = 7 * 24 * time.Hour
-	DefaultRedisKeyPrefix  = "zerohttp-example-fullstack:"
-	DefaultMongoDatabase   = "zerohttp-example-fullstack"
-	DefaultMetricsAddr     = "localhost:9090"
-	DefaultTracerEndpoint  = "localhost:4317"
-	DefaultPublicRateLimit = 600
-	DefaultAuthRateLimit   = 60
-	DefaultRateWindow      = time.Minute
+	DefaultAddr              = "localhost:8080"
+	DefaultAccessTokenTTL    = 15 * time.Minute
+	DefaultRefreshTokenTTL   = 7 * 24 * time.Hour
+	DefaultRedisKeyPrefix    = "zerohttp-example-fullstack:"
+	DefaultMongoDatabase     = "zerohttp-example-fullstack"
+	DefaultMetricsAddr       = "localhost:9090"
+	DefaultTracerServiceName = AppName
+	DefaultTracerEndpoint    = "localhost:4317"
+	DefaultPublicRateLimit   = 600
+	DefaultAuthRateLimit     = 60
+	DefaultRateWindow        = time.Minute
 )
-
-// Environment variable names. They deliberately stay unprefixed to match the
-// container examples; the TOML keys are nested under [server], [auth], and
-// [redis].
-var envBindings = map[string]string{
-	"server.addr":                "ADDR",
-	"server.dev_mode":            "DEV_MODE",
-	"server.secure_cookies":      "SECURE_COOKIES",
-	"server.trust_proxy_headers": "TRUST_PROXY_HEADERS",
-	"server.compress_enabled":    "COMPRESS_ENABLED",
-	"auth.jwt_secret":            "JWT_SECRET",
-	"auth.csrf_key":              "CSRF_KEY",
-	"auth.access_token_ttl":      "ACCESS_TOKEN_TTL",
-	"auth.refresh_token_ttl":     "REFRESH_TOKEN_TTL",
-	"redis.url":                  "REDIS_URL",
-	"redis.key_prefix":           "REDIS_KEY_PREFIX",
-	"mongo.url":                  "MONGO_URL",
-	"mongo.database":             "MONGO_DATABASE",
-	"metrics.enabled":            "METRICS_ENABLED",
-	"metrics.addr":               "METRICS_ADDR",
-	"tracer.enabled":             "TRACER_ENABLED",
-	"tracer.endpoint":            "TRACER_ENDPOINT",
-	"tracer.insecure":            "TRACER_INSECURE",
-	"rate_limit.public_rate":     "RATE_LIMIT_PUBLIC_RATE",
-	"rate_limit.public_window":   "RATE_LIMIT_PUBLIC_WINDOW",
-	"rate_limit.auth_rate":       "RATE_LIMIT_AUTH_RATE",
-	"rate_limit.auth_window":     "RATE_LIMIT_AUTH_WINDOW",
-	"pprof.enabled":              "PPROF_ENABLED",
-	"pprof.username":             "PPROF_USERNAME",
-	"pprof.password":             "PPROF_PASSWORD",
-}
 
 // Load reads configuration from a TOML file, environment variables, and
 // command-line flags, in that order of increasing priority.
 //
-// The config file is selected by --config, then CONFIG, then a config.toml
-// found in ., /etc/zerohttp-example-fullstack/, or $HOME/.config/zerohttp-example-fullstack.
+// The config file is selected by --config, then FULLSTACK_CONFIG, then a
+// config.toml found in ., /etc/fullstack/, or $HOME/.config/fullstack.
 //
-// Environment variables:
-//
-//	ADDR                server address (default "localhost:8080")
-//	DEV_MODE            enable development secrets and demo account; defaults
-//	                    to true for loopback addresses, false otherwise
-//	JWT_SECRET          HS256 signing key, at least 32 bytes; required when
-//	                    DEV_MODE is false
-//	CSRF_KEY            CSRF HMAC key, at least 32 bytes; required when
-//	                    DEV_MODE is false
-//	ACCESS_TOKEN_TTL    access token lifetime (default "15m")
-//	REFRESH_TOKEN_TTL   refresh token lifetime (default "168h")
-//	SECURE_COOKIES      set the Secure flag on cookies (default: true outside
-//	                    development, false in development)
-//	COMPRESS_ENABLED    compress responses; set false when a proxy does it
-//	                    (default true)
-//	TRUST_PROXY_HEADERS key rate limits by X-Forwarded-For (default false;
-//	                    only enable behind a trusted proxy)
-//	REDIS_URL           enable Redis-backed revocation and rate limiting
-//	REDIS_KEY_PREFIX    prefix for Redis keys (default "zerohttp-example-fullstack:")
-//	MONGO_URL           enable the MongoDB data store
-//	MONGO_DATABASE      MongoDB database name (default "zerohttp-example-fullstack")
-//	METRICS_ENABLED     enable Prometheus metrics (default true)
-//	METRICS_ADDR        dedicated metrics listener (default "localhost:9090")
-//	TRACER_ENABLED      enable OpenTelemetry tracing (default false)
-//	TRACER_ENDPOINT     OTLP/gRPC collector address (default "localhost:4317")
-//	TRACER_INSECURE     disable TLS for the OTLP/gRPC connection (default true)
-//	RATE_LIMIT_PUBLIC_RATE    requests per window to /api/ (default 120)
-//	RATE_LIMIT_PUBLIC_WINDOW  window for the public tier (default "1m")
-//	RATE_LIMIT_AUTH_RATE      requests per window to credential endpoints (default 20)
-//	RATE_LIMIT_AUTH_WINDOW    window for the credential tier (default "1m")
-//	PPROF_ENABLED             expose /debug/pprof (default false)
-//	PPROF_USERNAME            pprof basic auth username (default "pprof")
-//	PPROF_PASSWORD            pprof basic auth password (auto-generated by default)
+// Environment variables use the FULLSTACK_ prefix and the dotted config path
+// with dots replaced by underscores, for example FULLSTACK_SERVER_ADDR.
 func Load() (Config, error) {
-	fs := pflag.NewFlagSet("zerohttp-example-fullstack", pflag.ContinueOnError)
+	fs := pflag.NewFlagSet(AppName, pflag.ContinueOnError)
 	configPath := fs.String("config", "", "path to config file (default: ./config.toml)")
 	addr := fs.String("addr", DefaultAddr, "HTTP server address")
 	devMode := fs.Bool("dev-mode", false, "enable development mode")
@@ -274,6 +227,7 @@ func Load() (Config, error) {
 	metricsEnabled := fs.Bool("metrics-enabled", true, "enable Prometheus metrics")
 	metricsAddr := fs.String("metrics-addr", DefaultMetricsAddr, "dedicated metrics listener address")
 	tracerEnabled := fs.Bool("tracer-enabled", false, "enable OpenTelemetry tracing")
+	tracerServiceName := fs.String("tracer-service-name", DefaultTracerServiceName, "OpenTelemetry service name")
 	tracerEndpoint := fs.String("tracer-endpoint", DefaultTracerEndpoint, "OTLP/gRPC collector address")
 	tracerInsecure := fs.Bool("tracer-insecure", false, "disable TLS for OTLP/gRPC")
 	publicRate := fs.Int("rate-limit-public-rate", DefaultPublicRateLimit, "requests per window to /api/ (0 uses the default)")
@@ -290,23 +244,34 @@ func Load() (Config, error) {
 
 	path := *configPath
 	if path == "" {
-		path = os.Getenv("CONFIG")
+		path = os.Getenv(envPrefix + "_CONFIG")
 	}
 
 	v := viper.New()
 	v.SetConfigType("toml")
+	v.SetEnvPrefix(envPrefix)
+	v.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
+	v.AutomaticEnv()
 	v.SetDefault("server.addr", DefaultAddr)
+	v.SetDefault("server.trust_proxy_headers", false)
+	v.SetDefault("auth.jwt_secret", "")
+	v.SetDefault("auth.csrf_key", "")
 	v.SetDefault("auth.access_token_ttl", DefaultAccessTokenTTL)
 	v.SetDefault("auth.refresh_token_ttl", DefaultRefreshTokenTTL)
+	v.SetDefault("redis.url", "")
 	v.SetDefault("redis.key_prefix", DefaultRedisKeyPrefix)
+	v.SetDefault("mongo.url", "")
 	v.SetDefault("mongo.database", DefaultMongoDatabase)
 	v.SetDefault("metrics.addr", DefaultMetricsAddr)
+	v.SetDefault("tracer.service_name", DefaultTracerServiceName)
 	v.SetDefault("tracer.endpoint", DefaultTracerEndpoint)
 	v.SetDefault("rate_limit.public_rate", DefaultPublicRateLimit)
 	v.SetDefault("rate_limit.public_window", DefaultRateWindow)
 	v.SetDefault("rate_limit.auth_rate", DefaultAuthRateLimit)
 	v.SetDefault("rate_limit.auth_window", DefaultRateWindow)
 	v.SetDefault("pprof.enabled", false)
+	v.SetDefault("pprof.username", "")
+	v.SetDefault("pprof.password", "")
 
 	if path != "" {
 		if ext := strings.ToLower(filepath.Ext(path)); ext != ".toml" {
@@ -319,18 +284,12 @@ func Load() (Config, error) {
 	} else {
 		v.SetConfigName("config")
 		v.AddConfigPath(".")
-		v.AddConfigPath("/etc/zerohttp-example-fullstack/")
-		v.AddConfigPath("$HOME/.config/zerohttp-example-fullstack")
+		v.AddConfigPath("/etc/" + AppName + "/")
+		v.AddConfigPath("$HOME/.config/" + AppName)
 		if err := v.ReadInConfig(); err != nil {
 			if _, ok := errors.AsType[viper.ConfigFileNotFoundError](err); !ok {
 				return Config{}, fmt.Errorf("read config file: %w", err)
 			}
-		}
-	}
-
-	for key, env := range envBindings {
-		if err := v.BindEnv(key, env); err != nil {
-			return Config{}, fmt.Errorf("bind %s to %s: %w", key, env, err)
 		}
 	}
 
@@ -351,6 +310,7 @@ func Load() (Config, error) {
 		MongoURL:              fc.Mongo.URL,
 		MongoDatabase:         fc.Mongo.Database,
 		MetricsAddr:           fc.Metrics.Addr,
+		TracerServiceName:     fc.Tracer.ServiceName,
 		TracerEndpoint:        fc.Tracer.Endpoint,
 		TracerInsecure:        fc.Tracer.Insecure,
 		RateLimitPublicRate:   fc.RateLimit.PublicRate,
@@ -392,6 +352,9 @@ func Load() (Config, error) {
 	}
 	if fs.Changed("metrics-addr") {
 		cfg.MetricsAddr = *metricsAddr
+	}
+	if fs.Changed("tracer-service-name") {
+		cfg.TracerServiceName = *tracerServiceName
 	}
 	if fs.Changed("tracer-endpoint") {
 		cfg.TracerEndpoint = *tracerEndpoint
@@ -476,30 +439,30 @@ func Load() (Config, error) {
 		}
 	} else {
 		if len(cfg.JWTSecret) == 0 {
-			return Config{}, fmt.Errorf("JWT_SECRET is required when DEV_MODE is false (set it, or set DEV_MODE=true for local development)")
+			return Config{}, fmt.Errorf("FULLSTACK_AUTH_JWT_SECRET is required when FULLSTACK_SERVER_DEV_MODE is false (set it, or set FULLSTACK_SERVER_DEV_MODE=true for local development)")
 		}
 		if bytes.Equal(cfg.JWTSecret, DevelopmentJWTSecret) {
-			return Config{}, fmt.Errorf("JWT_SECRET must not be the development value when DEV_MODE is false")
+			return Config{}, fmt.Errorf("FULLSTACK_AUTH_JWT_SECRET must not be the development value when FULLSTACK_SERVER_DEV_MODE is false")
 		}
 		if len(cfg.CSRFKey) == 0 {
-			return Config{}, fmt.Errorf("CSRF_KEY is required when DEV_MODE is false (set it, or set DEV_MODE=true for local development)")
+			return Config{}, fmt.Errorf("FULLSTACK_AUTH_CSRF_KEY is required when FULLSTACK_SERVER_DEV_MODE is false (set it, or set FULLSTACK_SERVER_DEV_MODE=true for local development)")
 		}
 		if bytes.Equal(cfg.CSRFKey, DevelopmentCSRFKey) {
-			return Config{}, fmt.Errorf("CSRF_KEY must not be the development value when DEV_MODE is false")
+			return Config{}, fmt.Errorf("FULLSTACK_AUTH_CSRF_KEY must not be the development value when FULLSTACK_SERVER_DEV_MODE is false")
 		}
 	}
 
 	if cfg.AccessTokenTTL <= 0 {
-		return Config{}, fmt.Errorf("ACCESS_TOKEN_TTL must be positive, got %s", cfg.AccessTokenTTL)
+		return Config{}, fmt.Errorf("FULLSTACK_AUTH_ACCESS_TOKEN_TTL must be positive, got %s", cfg.AccessTokenTTL)
 	}
 	if cfg.RefreshTokenTTL <= 0 {
-		return Config{}, fmt.Errorf("REFRESH_TOKEN_TTL must be positive, got %s", cfg.RefreshTokenTTL)
+		return Config{}, fmt.Errorf("FULLSTACK_AUTH_REFRESH_TOKEN_TTL must be positive, got %s", cfg.RefreshTokenTTL)
 	}
 	if len(cfg.JWTSecret) < 32 {
-		return Config{}, fmt.Errorf("JWT_SECRET must be at least 32 bytes, got %d", len(cfg.JWTSecret))
+		return Config{}, fmt.Errorf("FULLSTACK_AUTH_JWT_SECRET must be at least 32 bytes, got %d", len(cfg.JWTSecret))
 	}
 	if len(cfg.CSRFKey) < 32 {
-		return Config{}, fmt.Errorf("CSRF_KEY must be at least 32 bytes, got %d", len(cfg.CSRFKey))
+		return Config{}, fmt.Errorf("FULLSTACK_AUTH_CSRF_KEY must be at least 32 bytes, got %d", len(cfg.CSRFKey))
 	}
 
 	return cfg, nil
