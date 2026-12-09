@@ -4,28 +4,21 @@ package config
 
 import (
 	"bytes"
-	"errors"
 	"fmt"
 	"net"
 	"os"
-	"path/filepath"
-	"strconv"
 	"strings"
 	"time"
 
-	"github.com/spf13/pflag"
-	"github.com/spf13/viper"
+	zcconfig "github.com/alexferl/zerohttp-contrib/config"
 )
 
 // AppName is the application name. It drives the environment prefix, the
 // config file search paths, the tracing service name, and the OpenAPI title.
 const AppName = "fullstack"
 
-// envPrefix is the uppercase environment variable prefix derived from AppName.
-var envPrefix = strings.ToUpper(AppName)
-
 // ErrHelp is returned by Load when the user passes --help or -h.
-var ErrHelp = pflag.ErrHelp
+var ErrHelp = zcconfig.ErrHelp
 
 // Config holds the server configuration.
 type Config struct {
@@ -131,50 +124,53 @@ type fileConfig struct {
 }
 
 type serverConfig struct {
-	Addr              string `mapstructure:"addr"`
-	TrustProxyHeaders bool   `mapstructure:"trust_proxy_headers"`
+	Addr              string `mapstructure:"addr" flag:"addr" usage:"HTTP server address"`
+	DevMode           bool   `mapstructure:"dev_mode" flag:"dev-mode" usage:"enable development mode"`
+	SecureCookies     bool   `mapstructure:"secure_cookies" flag:"secure-cookies" usage:"set the Secure flag on cookies"`
+	CompressEnabled   bool   `mapstructure:"compress_enabled" flag:"compress-enabled" usage:"compress responses (disable when a proxy already does)"`
+	TrustProxyHeaders bool   `mapstructure:"trust_proxy_headers" flag:"trust-proxy-headers" usage:"key rate limits by X-Forwarded-For"`
 }
 
 type authConfig struct {
-	JWTSecret       string        `mapstructure:"jwt_secret"`
-	CSRFKey         string        `mapstructure:"csrf_key"`
-	AccessTokenTTL  time.Duration `mapstructure:"access_token_ttl"`
-	RefreshTokenTTL time.Duration `mapstructure:"refresh_token_ttl"`
+	JWTSecret       string        `mapstructure:"jwt_secret" flag:"jwt-secret" usage:"HS256 signing key"`
+	CSRFKey         string        `mapstructure:"csrf_key" flag:"csrf-key" usage:"CSRF HMAC key"`
+	AccessTokenTTL  time.Duration `mapstructure:"access_token_ttl" flag:"access-token-ttl" usage:"access token lifetime"`
+	RefreshTokenTTL time.Duration `mapstructure:"refresh_token_ttl" flag:"refresh-token-ttl" usage:"refresh token lifetime"`
 }
 
 type redisConfig struct {
-	URL       string `mapstructure:"url"`
-	KeyPrefix string `mapstructure:"key_prefix"`
+	URL       string `mapstructure:"url" flag:"redis-url" usage:"Redis URL for shared revocation and rate limiting"`
+	KeyPrefix string `mapstructure:"key_prefix" flag:"redis-key-prefix" usage:"prefix for Redis keys"`
 }
 
 type mongoConfig struct {
-	URL      string `mapstructure:"url"`
-	Database string `mapstructure:"database"`
+	URL      string `mapstructure:"url" flag:"mongo-url" usage:"MongoDB URL; enables the MongoDB data store"`
+	Database string `mapstructure:"database" flag:"mongo-database" usage:"MongoDB database name"`
 }
 
 type metricsConfig struct {
-	Enabled bool   `mapstructure:"enabled"`
-	Addr    string `mapstructure:"addr"`
+	Enabled bool   `mapstructure:"enabled" flag:"metrics-enabled" usage:"enable Prometheus metrics"`
+	Addr    string `mapstructure:"addr" flag:"metrics-addr" usage:"dedicated metrics listener address"`
 }
 
 type tracerConfig struct {
-	Enabled     bool   `mapstructure:"enabled"`
-	ServiceName string `mapstructure:"service_name"`
-	Endpoint    string `mapstructure:"endpoint"`
-	Insecure    bool   `mapstructure:"insecure"`
+	Enabled     bool   `mapstructure:"enabled" flag:"tracer-enabled" usage:"enable OpenTelemetry tracing"`
+	ServiceName string `mapstructure:"service_name" flag:"tracer-service-name" usage:"OpenTelemetry service name"`
+	Endpoint    string `mapstructure:"endpoint" flag:"tracer-endpoint" usage:"OTLP/gRPC collector address"`
+	Insecure    bool   `mapstructure:"insecure" flag:"tracer-insecure" usage:"disable TLS for OTLP/gRPC"`
 }
 
 type rateLimitConfig struct {
-	PublicRate   int           `mapstructure:"public_rate"`
-	PublicWindow time.Duration `mapstructure:"public_window"`
-	AuthRate     int           `mapstructure:"auth_rate"`
-	AuthWindow   time.Duration `mapstructure:"auth_window"`
+	PublicRate   int           `mapstructure:"public_rate" flag:"rate-limit-public-rate" usage:"requests per window to /api/ (0 uses the default)"`
+	PublicWindow time.Duration `mapstructure:"public_window" flag:"rate-limit-public-window" usage:"public rate limit window"`
+	AuthRate     int           `mapstructure:"auth_rate" flag:"rate-limit-auth-rate" usage:"requests per window to credential endpoints"`
+	AuthWindow   time.Duration `mapstructure:"auth_window" flag:"rate-limit-auth-window" usage:"credential rate limit window"`
 }
 
 type pprofConfig struct {
-	Enabled  bool   `mapstructure:"enabled"`
-	Username string `mapstructure:"username"`
-	Password string `mapstructure:"password"`
+	Enabled  bool   `mapstructure:"enabled" flag:"pprof-enabled" usage:"expose /debug/pprof"`
+	Username string `mapstructure:"username" flag:"pprof-username" usage:"pprof basic auth username"`
+	Password string `mapstructure:"password" flag:"pprof-password" usage:"pprof basic auth password"`
 }
 
 // DevelopmentJWTSecret and DevelopmentCSRFKey are used in development when the
@@ -209,93 +205,17 @@ const (
 // Environment variables use the FULLSTACK_ prefix and the dotted config path
 // with dots replaced by underscores, for example FULLSTACK_SERVER_ADDR.
 func Load() (Config, error) {
-	fs := pflag.NewFlagSet(AppName, pflag.ContinueOnError)
-	configPath := fs.String("config", "", "path to config file (default: ./config.toml)")
-	addr := fs.String("addr", DefaultAddr, "HTTP server address")
-	devMode := fs.Bool("dev-mode", false, "enable development mode")
-	jwtSecret := fs.String("jwt-secret", "", "HS256 signing key")
-	csrfKey := fs.String("csrf-key", "", "CSRF HMAC key")
-	accessTTL := fs.Duration("access-token-ttl", DefaultAccessTokenTTL, "access token lifetime")
-	refreshTTL := fs.Duration("refresh-token-ttl", DefaultRefreshTokenTTL, "refresh token lifetime")
-	secureCookies := fs.Bool("secure-cookies", false, "set the Secure flag on cookies")
-	trustProxyHeaders := fs.Bool("trust-proxy-headers", false, "key rate limits by X-Forwarded-For")
-	compressEnabled := fs.Bool("compress-enabled", true, "compress responses (disable when a proxy already does)")
-	redisURL := fs.String("redis-url", "", "Redis URL for shared revocation and rate limiting")
-	redisKeyPrefix := fs.String("redis-key-prefix", DefaultRedisKeyPrefix, "prefix for Redis keys")
-	mongoURL := fs.String("mongo-url", "", "MongoDB URL; enables the MongoDB data store")
-	mongoDatabase := fs.String("mongo-database", DefaultMongoDatabase, "MongoDB database name")
-	metricsEnabled := fs.Bool("metrics-enabled", true, "enable Prometheus metrics")
-	metricsAddr := fs.String("metrics-addr", DefaultMetricsAddr, "dedicated metrics listener address")
-	tracerEnabled := fs.Bool("tracer-enabled", false, "enable OpenTelemetry tracing")
-	tracerServiceName := fs.String("tracer-service-name", DefaultTracerServiceName, "OpenTelemetry service name")
-	tracerEndpoint := fs.String("tracer-endpoint", DefaultTracerEndpoint, "OTLP/gRPC collector address")
-	tracerInsecure := fs.Bool("tracer-insecure", false, "disable TLS for OTLP/gRPC")
-	publicRate := fs.Int("rate-limit-public-rate", DefaultPublicRateLimit, "requests per window to /api/ (0 uses the default)")
-	publicWindow := fs.Duration("rate-limit-public-window", DefaultRateWindow, "public rate limit window")
-	authRate := fs.Int("rate-limit-auth-rate", DefaultAuthRateLimit, "requests per window to credential endpoints")
-	authWindow := fs.Duration("rate-limit-auth-window", DefaultRateWindow, "credential rate limit window")
-	pprofEnabled := fs.Bool("pprof-enabled", false, "expose /debug/pprof")
-	pprofUsername := fs.String("pprof-username", "", "pprof basic auth username")
-	pprofPassword := fs.String("pprof-password", "", "pprof basic auth password")
+	fc := defaultFileConfig()
 
-	if err := fs.Parse(os.Args[1:]); err != nil {
-		return Config{}, fmt.Errorf("parse flags: %w", err)
+	loader := zcconfig.New(AppName)
+	if err := loader.Register(&fc); err != nil {
+		return Config{}, fmt.Errorf("register config: %w", err)
 	}
-
-	path := *configPath
-	if path == "" {
-		path = os.Getenv(envPrefix + "_CONFIG")
+	if err := loader.Load(); err != nil {
+		return Config{}, err
 	}
-
-	v := viper.New()
-	v.SetConfigType("toml")
-	v.SetEnvPrefix(envPrefix)
-	v.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
-	v.AutomaticEnv()
-	v.SetDefault("server.addr", DefaultAddr)
-	v.SetDefault("server.trust_proxy_headers", false)
-	v.SetDefault("auth.jwt_secret", "")
-	v.SetDefault("auth.csrf_key", "")
-	v.SetDefault("auth.access_token_ttl", DefaultAccessTokenTTL)
-	v.SetDefault("auth.refresh_token_ttl", DefaultRefreshTokenTTL)
-	v.SetDefault("redis.url", "")
-	v.SetDefault("redis.key_prefix", DefaultRedisKeyPrefix)
-	v.SetDefault("mongo.url", "")
-	v.SetDefault("mongo.database", DefaultMongoDatabase)
-	v.SetDefault("metrics.addr", DefaultMetricsAddr)
-	v.SetDefault("tracer.service_name", DefaultTracerServiceName)
-	v.SetDefault("tracer.endpoint", DefaultTracerEndpoint)
-	v.SetDefault("rate_limit.public_rate", DefaultPublicRateLimit)
-	v.SetDefault("rate_limit.public_window", DefaultRateWindow)
-	v.SetDefault("rate_limit.auth_rate", DefaultAuthRateLimit)
-	v.SetDefault("rate_limit.auth_window", DefaultRateWindow)
-	v.SetDefault("pprof.enabled", false)
-	v.SetDefault("pprof.username", "")
-	v.SetDefault("pprof.password", "")
-
-	if path != "" {
-		if ext := strings.ToLower(filepath.Ext(path)); ext != ".toml" {
-			return Config{}, fmt.Errorf("config file %q must have a .toml extension", path)
-		}
-		v.SetConfigFile(path)
-		if err := v.ReadInConfig(); err != nil {
-			return Config{}, fmt.Errorf("read config file %q: %w", path, err)
-		}
-	} else {
-		v.SetConfigName("config")
-		v.AddConfigPath(".")
-		v.AddConfigPath("/etc/" + AppName + "/")
-		v.AddConfigPath("$HOME/.config/" + AppName)
-		if err := v.ReadInConfig(); err != nil {
-			if _, ok := errors.AsType[viper.ConfigFileNotFoundError](err); !ok {
-				return Config{}, fmt.Errorf("read config file: %w", err)
-			}
-		}
-	}
-
-	var fc fileConfig
-	if err := v.Unmarshal(&fc); err != nil {
-		return Config{}, fmt.Errorf("unmarshal config: %w", err)
+	if err := loader.Unmarshal(&fc); err != nil {
+		return Config{}, err
 	}
 
 	cfg := Config{
@@ -304,12 +224,17 @@ func Load() (Config, error) {
 		CSRFKey:               []byte(fc.Auth.CSRFKey),
 		AccessTokenTTL:        fc.Auth.AccessTokenTTL,
 		RefreshTokenTTL:       fc.Auth.RefreshTokenTTL,
+		SecureCookies:         fc.Server.SecureCookies,
+		CompressEnabled:       fc.Server.CompressEnabled,
+		DevMode:               fc.Server.DevMode,
 		TrustProxyHeaders:     fc.Server.TrustProxyHeaders,
 		RedisURL:              fc.Redis.URL,
 		RedisKeyPrefix:        fc.Redis.KeyPrefix,
 		MongoURL:              fc.Mongo.URL,
 		MongoDatabase:         fc.Mongo.Database,
+		MetricsEnabled:        fc.Metrics.Enabled,
 		MetricsAddr:           fc.Metrics.Addr,
+		TracerEnabled:         fc.Tracer.Enabled,
 		TracerServiceName:     fc.Tracer.ServiceName,
 		TracerEndpoint:        fc.Tracer.Endpoint,
 		TracerInsecure:        fc.Tracer.Insecure,
@@ -317,118 +242,15 @@ func Load() (Config, error) {
 		RateLimitPublicWindow: fc.RateLimit.PublicWindow,
 		RateLimitAuthRate:     fc.RateLimit.AuthRate,
 		RateLimitAuthWindow:   fc.RateLimit.AuthWindow,
+		PprofEnabled:          fc.Pprof.Enabled,
 		PprofUsername:         fc.Pprof.Username,
 		PprofPassword:         fc.Pprof.Password,
 	}
-	if fs.Changed("addr") {
-		cfg.Addr = *addr
-	}
-	if fs.Changed("jwt-secret") {
-		cfg.JWTSecret = []byte(*jwtSecret)
-	}
-	if fs.Changed("csrf-key") {
-		cfg.CSRFKey = []byte(*csrfKey)
-	}
-	if fs.Changed("access-token-ttl") {
-		cfg.AccessTokenTTL = *accessTTL
-	}
-	if fs.Changed("refresh-token-ttl") {
-		cfg.RefreshTokenTTL = *refreshTTL
-	}
-	if fs.Changed("trust-proxy-headers") {
-		cfg.TrustProxyHeaders = *trustProxyHeaders
-	}
-	if fs.Changed("redis-url") {
-		cfg.RedisURL = *redisURL
-	}
-	if fs.Changed("redis-key-prefix") {
-		cfg.RedisKeyPrefix = *redisKeyPrefix
-	}
-	if fs.Changed("mongo-url") {
-		cfg.MongoURL = *mongoURL
-	}
-	if fs.Changed("mongo-database") {
-		cfg.MongoDatabase = *mongoDatabase
-	}
-	if fs.Changed("metrics-addr") {
-		cfg.MetricsAddr = *metricsAddr
-	}
-	if fs.Changed("tracer-service-name") {
-		cfg.TracerServiceName = *tracerServiceName
-	}
-	if fs.Changed("tracer-endpoint") {
-		cfg.TracerEndpoint = *tracerEndpoint
-	}
-	if fs.Changed("tracer-insecure") {
-		cfg.TracerInsecure = *tracerInsecure
-	}
-	if fs.Changed("rate-limit-public-rate") {
-		cfg.RateLimitPublicRate = *publicRate
-	}
-	if fs.Changed("rate-limit-public-window") {
-		cfg.RateLimitPublicWindow = *publicWindow
-	}
-	if fs.Changed("rate-limit-auth-rate") {
-		cfg.RateLimitAuthRate = *authRate
-	}
-	if fs.Changed("rate-limit-auth-window") {
-		cfg.RateLimitAuthWindow = *authWindow
-	}
-	if fs.Changed("pprof-username") {
-		cfg.PprofUsername = *pprofUsername
-	}
-	if fs.Changed("pprof-password") {
-		cfg.PprofPassword = *pprofPassword
-	}
 
-	var err error
-	cfg.PprofEnabled, err = boolSetting(v, "pprof.enabled", false)
-	if err != nil {
-		return Config{}, err
-	}
-	if fs.Changed("pprof-enabled") {
-		cfg.PprofEnabled = *pprofEnabled
-	}
-
-	cfg.MetricsEnabled, err = boolSetting(v, "metrics.enabled", true)
-	if err != nil {
-		return Config{}, err
-	}
-	if fs.Changed("metrics-enabled") {
-		cfg.MetricsEnabled = *metricsEnabled
-	}
-
-	cfg.TracerEnabled, err = boolSetting(v, "tracer.enabled", false)
-	if err != nil {
-		return Config{}, err
-	}
-	if fs.Changed("tracer-enabled") {
-		cfg.TracerEnabled = *tracerEnabled
-	}
-
-	cfg.DevMode, err = boolSetting(v, "server.dev_mode", isLoopbackAddr(cfg.Addr))
-	if err != nil {
-		return Config{}, err
-	}
-	if fs.Changed("dev-mode") {
-		cfg.DevMode = *devMode
-	}
-
-	cfg.SecureCookies, err = boolSetting(v, "server.secure_cookies", !cfg.DevMode)
-	if err != nil {
-		return Config{}, err
-	}
-	if fs.Changed("secure-cookies") {
-		cfg.SecureCookies = *secureCookies
-	}
-
-	cfg.CompressEnabled, err = boolSetting(v, "server.compress_enabled", true)
-	if err != nil {
-		return Config{}, err
-	}
-	if fs.Changed("compress-enabled") {
-		cfg.CompressEnabled = *compressEnabled
-	}
+	// dev_mode and secure_cookies have computed defaults, so resolve them
+	// only when a flag, environment variable, or file did not set them.
+	cfg.DevMode = resolveBool(loader, "dev-mode", "server.dev_mode", isLoopbackAddr(cfg.Addr))
+	cfg.SecureCookies = resolveBool(loader, "secure-cookies", "server.secure_cookies", !cfg.DevMode)
 
 	if cfg.DevMode {
 		if len(cfg.JWTSecret) == 0 {
@@ -468,17 +290,44 @@ func Load() (Config, error) {
 	return cfg, nil
 }
 
-// boolSetting reads an optional boolean setting. It returns fallback when the
-// key is absent, and validates values coming from the environment.
-func boolSetting(v *viper.Viper, key string, fallback bool) (bool, error) {
-	if !v.IsSet(key) {
-		return fallback, nil
+func defaultFileConfig() fileConfig {
+	return fileConfig{
+		Server: serverConfig{
+			Addr:            DefaultAddr,
+			CompressEnabled: true,
+		},
+		Auth: authConfig{
+			AccessTokenTTL:  DefaultAccessTokenTTL,
+			RefreshTokenTTL: DefaultRefreshTokenTTL,
+		},
+		Redis: redisConfig{KeyPrefix: DefaultRedisKeyPrefix},
+		Mongo: mongoConfig{Database: DefaultMongoDatabase},
+		Metrics: metricsConfig{
+			Enabled: true,
+			Addr:    DefaultMetricsAddr,
+		},
+		Tracer: tracerConfig{
+			ServiceName: DefaultTracerServiceName,
+			Endpoint:    DefaultTracerEndpoint,
+		},
+		RateLimit: rateLimitConfig{
+			PublicRate:   DefaultPublicRateLimit,
+			PublicWindow: DefaultRateWindow,
+			AuthRate:     DefaultAuthRateLimit,
+			AuthWindow:   DefaultRateWindow,
+		},
 	}
-	b, err := strconv.ParseBool(v.GetString(key))
-	if err != nil {
-		return false, fmt.Errorf("%s: %w", key, err)
+}
+
+// resolveBool returns an explicitly configured boolean, or fallback when the
+// flag, environment variable, and config file all leave it unset.
+func resolveBool(loader *zcconfig.Loader, flag, key string, fallback bool) bool {
+	if loader.FlagSet().Changed(flag) ||
+		os.Getenv(loader.EnvName(key)) != "" ||
+		loader.Viper().InConfig(key) {
+		return loader.GetBool(key)
 	}
-	return b, nil
+	return fallback
 }
 
 // isLoopbackAddr reports whether addr points at a loopback interface. It

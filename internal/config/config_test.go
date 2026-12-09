@@ -13,7 +13,7 @@ import (
 const testSecret = "0123456789abcdef0123456789abcdef"
 
 func envName(key string) string {
-	return envPrefix + "_" + key
+	return strings.ToUpper(AppName) + "_" + key
 }
 
 func clearEnv(t *testing.T) {
