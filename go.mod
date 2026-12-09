@@ -4,11 +4,10 @@ go 1.27.0
 
 require (
 	github.com/alexferl/zerohttp v1.7.0
+	github.com/alexferl/zerohttp-contrib/config v0.1.0
 	github.com/alexferl/zerohttp-contrib/middleware/ratelimit v1.0.5
 	github.com/alexferl/zerohttp-contrib/middleware/tracer v1.0.5
 	github.com/redis/go-redis/v9 v9.24.1
-	github.com/spf13/pflag v1.1.0
-	github.com/spf13/viper v1.21.0
 	go.mongodb.org/mongo-driver/v2 v2.10.1
 	golang.org/x/crypto v0.60.0
 )
@@ -23,11 +22,13 @@ require (
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/grpc-ecosystem/grpc-gateway/v2 v2.34.0 // indirect
 	github.com/klauspost/compress v1.20.3 // indirect
-	github.com/pelletier/go-toml/v2 v2.2.4 // indirect
+	github.com/pelletier/go-toml/v2 v2.4.3 // indirect
 	github.com/sagikazarmark/locafero v0.11.0 // indirect
 	github.com/sourcegraph/conc v0.3.1-0.20240121214520-5f936abd7ae8 // indirect
 	github.com/spf13/afero v1.15.0 // indirect
 	github.com/spf13/cast v1.10.0 // indirect
+	github.com/spf13/pflag v1.1.0 // indirect
+	github.com/spf13/viper v1.21.0 // indirect
 	github.com/subosito/gotenv v1.6.0 // indirect
 	github.com/xdg-go/scram v1.4.0 // indirect
 	github.com/xdg-go/stringprep v1.0.4 // indirect
