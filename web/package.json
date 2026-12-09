@@ -39,7 +39,7 @@
     "@biomejs/biome": "2.6.9",
     "@solidjs/testing-library": "1.0.0-rc.2",
     "@solidjs/vite-plugin": "3.0.1",
-    "@testing-library/jest-dom": "7.0.1",
+    "@testing-library/jest-dom": "8.0.0",
     "@types/node": "26.6.11",
     "@vitest/coverage-v8": "5.1.2",
     "@vitest/ui": "5.1.2",
