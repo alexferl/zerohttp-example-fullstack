@@ -42,10 +42,10 @@ func windowOrDefaults(cfg config.Config) (publicWindow, authWindow time.Duration
 }
 
 // newDependencies wires the optional Redis-backed stores, the MongoDB data
-// store, and the OpenTelemetry tracer. Without REDIS_URL, MONGO_URL, or
-// TRACER_ENABLED they stay in-process or disabled. The returned close function
-// owns the Redis client, the MongoDB client, and the tracer exporter; it is nil
-// when none of them is configured.
+// store, and the OpenTelemetry tracer. Without FULLSTACK_REDIS_URL,
+// FULLSTACK_MONGO_URL, or FULLSTACK_TRACER_ENABLED they stay in-process or
+// disabled. The returned close function owns the Redis client, the MongoDB
+// client, and the tracer exporter; it is nil when none of them is configured.
 func newDependencies(ctx context.Context, cfg config.Config) (api.Options, func() error, error) {
 	opts := api.Options{}
 	var closers []func() error
@@ -76,7 +76,7 @@ func newDependencies(ctx context.Context, cfg config.Config) (api.Options, func(
 
 	if cfg.TracerEnabled {
 		tracerImpl, shutdown, err := zctracer.NewGRPCDefault(
-			ctx, "zerohttp-example-fullstack", cfg.TracerEndpoint, cfg.TracerInsecure,
+			ctx, cfg.TracerServiceName, cfg.TracerEndpoint, cfg.TracerInsecure,
 		)
 		if err != nil {
 			return fail(err)

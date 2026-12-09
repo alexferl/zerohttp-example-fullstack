@@ -2,7 +2,7 @@
 //
 // DataStore is the interface the API handlers depend on. NewMemory returns an
 // in-process implementation used by tests and by `go run` without MongoDB;
-// NewMongo returns a MongoDB-backed implementation used when MONGO_URL is set.
+// NewMongo returns a MongoDB-backed implementation used when FULLSTACK_MONGO_URL is set.
 package store
 
 import (

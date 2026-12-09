@@ -13,7 +13,7 @@ import (
 func NewRedisClient(url string) (*redis.Client, error) {
 	opts, err := redis.ParseURL(url)
 	if err != nil {
-		return nil, fmt.Errorf("parse REDIS_URL: %w", err)
+		return nil, fmt.Errorf("parse FULLSTACK_REDIS_URL: %w", err)
 	}
 
 	client := redis.NewClient(opts)
