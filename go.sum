@@ -1,7 +1,7 @@
 github.com/alexferl/zerohttp v1.7.0 h1:n6XHTn96W21/qUk+4LhIgK06Cr+n3B2QGv/3Ds3ZvV8=
 github.com/alexferl/zerohttp v1.7.0/go.mod h1:6vuBFYrLVjQ9ESdY9zc5qq0anzMKd2kFV3eo8mD4ZOY=
-github.com/alexferl/zerohttp-contrib/config v0.1.0 h1:rSYXU9Cwq9GCtt9u++EKjhN4VeOYP1Miy219pj3NAgE=
-github.com/alexferl/zerohttp-contrib/config v0.1.0/go.mod h1:xUZw+yX+IYgXukBssDV3L6SApqCHZ9/OvvICAkLUJk4=
+github.com/alexferl/zerohttp-contrib/config v1.0.0 h1:WAd6YJqfQEMbF4Si+FbzmIxGDIZG+58wJ/vmK79dI4w=
+github.com/alexferl/zerohttp-contrib/config v1.0.0/go.mod h1:xUZw+yX+IYgXukBssDV3L6SApqCHZ9/OvvICAkLUJk4=
 github.com/alexferl/zerohttp-contrib/middleware/ratelimit v1.0.5 h1:PulGFFwT2+rWrpVPbzfZKSzT6UwL6Cg3bWX6w8bz/RM=
 github.com/alexferl/zerohttp-contrib/middleware/ratelimit v1.0.5/go.mod h1:p3nGh4Iv6O+cRYDRxts+LJEL/TJpsVs8hCX2Af/mfZA=
 github.com/alexferl/zerohttp-contrib/middleware/tracer v1.0.5 h1:r2HGiV0bdsYn5/Ut8H0DX9UfBNEgELH87k+RGESxwI8=
