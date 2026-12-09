@@ -1,0 +1,398 @@
+:root {
+  --bg: #ffffff;
+  --fg: #1f2328;
+  --muted: #656d76;
+  --border: #d0d7de;
+  --surface: #f6f8fa;
+  --accent: #0969da;
+  --accent-hover: #0860c4;
+  --accent-fg: #ffffff;
+  --danger: #cf222e;
+  --focus: #0969da55;
+
+  font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
+  line-height: 1.5;
+  font-weight: 400;
+
+  color: var(--fg);
+  background-color: var(--bg);
+
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-text-size-adjust: 100%;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #16181d;
+    --fg: #e6edf3;
+    --muted: #8d96a0;
+    --border: #30363d;
+    --surface: #1c1f26;
+    --accent: #4493f8;
+    --accent-hover: #58a6ff;
+    --accent-fg: #16181d;
+    --danger: #ff7b72;
+    --focus: #4493f866;
+  }
+}
+
+body {
+  margin: 0;
+}
+
+/* Link color inside page content. Header links are styled below. */
+main a {
+  color: var(--accent);
+}
+
+/* Base form controls */
+/* :where() keeps these base rules at zero specificity, so component rules
+   like .toolbar input or .note-edit textarea can override them without
+   descending-specificity warnings. */
+:where(input, textarea) {
+  font: inherit;
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.5rem 0.65rem;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+:where(input, textarea):focus {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+:where(textarea) {
+  resize: vertical;
+}
+
+/* Base button. Kept at zero specificity like the input rules above, so
+   component rules (.note-actions button, .tabs button, etc.) can override
+   it without descending-specificity warnings. */
+:where(button, .button) {
+  font: inherit;
+  display: inline-block;
+  padding: 0.5rem 1rem;
+  border-radius: 6px;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--accent-fg);
+  cursor: pointer;
+  text-decoration: none;
+  text-align: center;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+:where(button, .button):hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+:where(button):disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+:where(button).secondary {
+  background: transparent;
+  color: var(--fg);
+  border-color: var(--border);
+}
+
+:where(button).secondary:hover:not(:disabled) {
+  background: var(--surface);
+  border-color: var(--border);
+}
+
+:where(button).danger {
+  background: transparent;
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+:where(button).danger:hover:not(:disabled) {
+  background: transparent;
+  border-color: var(--danger);
+  opacity: 0.8;
+}
+
+#app {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background-color: var(--accent);
+  color: var(--accent-fg);
+}
+
+header nav {
+  display: flex;
+  align-items: center;
+}
+
+header a,
+header .link {
+  /* Color is inherited from header; set here only for button.link, which
+     does not inherit it. */
+  color: inherit;
+  padding: 0.75rem;
+  text-decoration: none;
+  background: none;
+  border: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+header a.active {
+  background-color: #0005;
+}
+
+header a:hover,
+header .link:hover {
+  background-color: #0008;
+}
+
+header .whoami {
+  padding: 0.75rem;
+  opacity: 0.85;
+}
+
+main {
+  flex: auto;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 2rem 1rem;
+  box-sizing: border-box;
+}
+
+h1 {
+  font-size: 1.75rem;
+  margin: 0 0 1.5rem;
+}
+
+h2 {
+  font-size: 1.1rem;
+  margin: 0 0 0.25rem;
+}
+
+p {
+  margin: 0 0 0.75rem;
+}
+
+code {
+  background: var(--surface);
+  border-radius: 4px;
+  padding: 0.1rem 0.35rem;
+  font-size: 0.9em;
+}
+
+/* Home */
+
+.hero {
+  padding: 1rem 0 2rem;
+}
+
+.hero h1 {
+  font-size: 2rem;
+}
+
+.hero p {
+  max-width: 34rem;
+  color: var(--muted);
+}
+
+.hero .button {
+  margin: 0.25rem 0 1rem;
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.toolbar {
+  display: grid;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.toolbar h1 {
+  margin: 0;
+}
+
+.note-form {
+  display: grid;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+  padding: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.note-form input,
+.note-form textarea {
+  background: var(--bg);
+}
+
+.note-form button {
+  justify-self: start;
+}
+
+.error {
+  color: var(--danger);
+  margin: 0.5rem 0 1rem;
+}
+
+.empty {
+  color: var(--muted);
+  text-align: center;
+  padding: 2rem 0;
+}
+
+.notes {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.notes li {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 1rem;
+  background: var(--surface);
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.note-body {
+  min-width: 0;
+}
+
+.note-body p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.note-body time {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.note-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.note-actions :where(button) {
+  padding: 0.3rem 0.7rem;
+}
+
+.note-edit {
+  display: grid;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+/* Login */
+
+.auth {
+  max-width: 380px;
+  margin: 2rem auto;
+}
+
+.auth h1 {
+  text-align: center;
+}
+
+.tabs {
+  display: flex;
+  margin-bottom: 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.tabs :where(button) {
+  flex: 1;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+}
+
+.tabs :where(button).active {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+.tabs :where(button):hover:not(:disabled) {
+  background: var(--surface);
+  color: var(--fg);
+}
+
+.tabs :where(button).active:hover:not(:disabled) {
+  background: var(--accent-hover);
+  color: var(--accent-fg);
+}
+
+header nav.account {
+  gap: 0.25rem;
+  padding-right: 0.25rem;
+}
+
+.auth form {
+  display: grid;
+  gap: 1rem;
+}
+
+.auth label {
+  display: grid;
+  gap: 0.35rem;
+  font-weight: 600;
+  font-size: 0.9375rem;
+}
+
+.field-error {
+  color: var(--danger);
+  font-weight: 400;
+  font-size: 0.8125rem;
+}
+
+/* About */
+
+.about ul {
+  padding-left: 1.25rem;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.about ul.links {
+  list-style: none;
+  padding: 0;
+}
+
+.not-found {
+  text-align: center;
+  padding: 4rem 1rem;
+}

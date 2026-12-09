@@ -1,0 +1,51 @@
+{
+  "name": "zerohttp-example-fullstack-web",
+  "version": "0.0.0",
+  "description": "Solid single-page app for the zerohttp-example-fullstack starter",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=26.0.0",
+    "npm": ">=11.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alexferl/zerohttp-example-fullstack.git"
+  },
+  "author": "alexferl",
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/alexferl/zerohttp-example-fullstack/issues"
+  },
+  "homepage": "https://github.com/alexferl/zerohttp-example-fullstack#readme",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "preview": "vite preview",
+    "test": "vitest",
+    "test:ui": "vitest --ui",
+    "coverage": "vitest run --coverage",
+    "coverage:ui": "vitest run --coverage && open coverage/index.html",
+    "lint": "biome check",
+    "lint:fix": "biome check --write"
+  },
+  "dependencies": {
+    "@solidjs/router": "2.0.1",
+    "@solidjs/web": "2.0.4",
+    "solid-js": "2.0.4"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.9",
+    "@solidjs/testing-library": "1.0.0-rc.2",
+    "@solidjs/vite-plugin": "3.0.1",
+    "@testing-library/jest-dom": "7.0.1",
+    "@types/node": "26.6.11",
+    "@vitest/coverage-v8": "5.1.2",
+    "@vitest/ui": "5.1.2",
+    "jsdom": "31.0.1",
+    "typescript": "7.0.2",
+    "vite": "8.4.1",
+    "vitest": "5.1.2"
+  }
+}

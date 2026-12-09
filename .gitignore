@@ -1,0 +1,16 @@
+# Build output
+/bin/
+/coverage.out
+
+# Local configuration; copy config.example.toml to config.toml.
+/config.toml
+
+# Frontend. web/node_modules and web/dist are handled by web/.gitignore,
+# which keeps the dist placeholder tracked.
+web/coverage/
+
+# Editors
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
