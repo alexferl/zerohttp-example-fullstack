@@ -5,8 +5,8 @@ go 1.27.0
 require (
 	github.com/alexferl/zerohttp v1.7.0
 	github.com/alexferl/zerohttp-contrib/config v1.2.0
-	github.com/alexferl/zerohttp-contrib/middleware/ratelimit v1.0.5
-	github.com/alexferl/zerohttp-contrib/middleware/tracer v1.0.5
+	github.com/alexferl/zerohttp-contrib/middleware/ratelimit/redis v0.1.0
+	github.com/alexferl/zerohttp-contrib/middleware/tracer/otel v0.1.0
 	github.com/redis/go-redis/v9 v9.24.1
 	go.mongodb.org/mongo-driver/v2 v2.10.1
 	golang.org/x/crypto v0.60.0
