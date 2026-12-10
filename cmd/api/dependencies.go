@@ -5,8 +5,8 @@ import (
 	"errors"
 	"time"
 
-	contribratelimit "github.com/alexferl/zerohttp-contrib/middleware/ratelimit"
-	zctracer "github.com/alexferl/zerohttp-contrib/middleware/tracer"
+	redisratelimit "github.com/alexferl/zerohttp-contrib/middleware/ratelimit/redis"
+	zctracer "github.com/alexferl/zerohttp-contrib/middleware/tracer/otel"
 	zratelimit "github.com/alexferl/zerohttp/middleware/ratelimit"
 
 	"github.com/alexferl/zerohttp-example-fullstack/internal/api"
@@ -97,13 +97,13 @@ func newDependencies(ctx context.Context, cfg config.Config) (api.Options, func(
 		publicRate, authRate := rateOrDefaults(cfg)
 		publicWindow, authWindow := windowOrDefaults(cfg)
 
-		opts.PublicRateLimitStore = contribratelimit.NewRedisStore(client, contribratelimit.RedisStoreConfig{
+		opts.PublicRateLimitStore = redisratelimit.New(client, redisratelimit.Config{
 			Algorithm: zratelimit.TokenBucket,
 			Rate:      publicRate,
 			Window:    publicWindow,
 			KeyPrefix: cfg.RedisKeyPrefix + "ratelimit:api:",
 		})
-		opts.RateLimitStore = contribratelimit.NewRedisStore(client, contribratelimit.RedisStoreConfig{
+		opts.RateLimitStore = redisratelimit.New(client, redisratelimit.Config{
 			Algorithm: zratelimit.TokenBucket,
 			Rate:      authRate,
 			Window:    authWindow,
