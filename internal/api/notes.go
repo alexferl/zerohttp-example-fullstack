@@ -4,10 +4,10 @@ import (
 	"errors"
 	"net/http"
 
-	zh "github.com/alexferl/zerohttp"
-	"github.com/alexferl/zerohttp/openapi"
+	zh "go.zerohttp.dev/zerohttp/v2"
+	"go.zerohttp.dev/zerohttp/v2/openapi"
 
-	"github.com/alexferl/zerohttp-example-fullstack/internal/store"
+	"go.zerohttp.dev/example-fullstack/internal/store"
 )
 
 // NotesHandler serves the note endpoints. Every route requires authentication,

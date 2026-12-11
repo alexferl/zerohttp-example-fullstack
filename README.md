@@ -1,7 +1,7 @@
 # zerohttp-example-fullstack
 
 A full-stack starter: a [Solid](https://solidjs.com/) single-page app served by a
-[zerohttp](https://github.com/alexferl/zerohttp) Go API. The built frontend is
+[zerohttp](https://github.com/zerohttp-dev/zerohttp) Go API. The built frontend is
 embedded in the Go binary, so production is one process with no separate web
 server. Use it as a template: keep the wiring, replace the demo store and notes
 with your domain.
@@ -45,6 +45,10 @@ with your domain.
 Go 1.27+, Node.js 26+, and npm 11+. MongoDB 7+ and Redis 8+ are optional
 (needed for `FULLSTACK_MONGO_URL`, `FULLSTACK_REDIS_URL`, and the compose stack), as are Docker and
 Compose v2.
+
+While zerohttp v2 is unreleased, clone `zerohttp`, `config`, and `contrib` next
+to this repository and run `make workspace` before the Go targets. Set
+`ZEROHTTP_DIR`, `CONFIG_DIR`, and `CONTRIB_DIR` to use different locations.
 
 ## Quick start
 
@@ -173,7 +177,7 @@ public tier.
 With `FULLSTACK_REDIS_URL`, refresh-token revocations are stored in Redis
 (`jwt:revoke:<jti>`), and the credential-endpoint rate limiter uses the Redis
 store from
-[`zerohttp-contrib`](https://github.com/alexferl/zerohttp-contrib).
+[`zerohttp-dev/contrib`](https://github.com/zerohttp-dev/contrib).
 
 Without it, revocation resets on restart and each instance has its own buckets.
 That is fine for one instance; set `FULLSTACK_REDIS_URL` before scaling horizontally.
@@ -232,6 +236,7 @@ clean. `make build` and `make run` build the SPA first.
 
 | Command | Description |
 |---|---|
+| `make workspace` | Create a `go.work` for local zerohttp, config, and contrib checkouts |
 | `make web-install` | Install SPA dependencies (`npm ci`) |
 | `make run` | Build the SPA and run the server on `:8080` |
 | `make web-dev` | Vite dev server on `:5173` with HMR |

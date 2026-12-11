@@ -7,10 +7,10 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/alexferl/zerohttp/zhtest"
+	"go.zerohttp.dev/zerohttp/v2/zhtest"
 
-	"github.com/alexferl/zerohttp-example-fullstack/internal/api"
-	"github.com/alexferl/zerohttp-example-fullstack/internal/store"
+	"go.zerohttp.dev/example-fullstack/internal/api"
+	"go.zerohttp.dev/example-fullstack/internal/store"
 )
 
 var errStoreDown = errors.New("store unavailable")

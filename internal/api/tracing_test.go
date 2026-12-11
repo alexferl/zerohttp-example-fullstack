@@ -6,10 +6,10 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/alexferl/zerohttp/trace"
-	"github.com/alexferl/zerohttp/zhtest"
+	"go.zerohttp.dev/zerohttp/v2/trace"
+	"go.zerohttp.dev/zerohttp/v2/zhtest"
 
-	"github.com/alexferl/zerohttp-example-fullstack/internal/api"
+	"go.zerohttp.dev/example-fullstack/internal/api"
 )
 
 // spanRecorder records the names of the spans it starts.

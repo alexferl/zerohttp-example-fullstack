@@ -4,10 +4,10 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/alexferl/zerohttp/httpx"
-	"github.com/alexferl/zerohttp/middleware/csrf"
-	"github.com/alexferl/zerohttp/middleware/ratelimit"
-	"github.com/alexferl/zerohttp/openapi"
+	"go.zerohttp.dev/zerohttp/v2/httpx"
+	"go.zerohttp.dev/zerohttp/v2/middleware/csrf"
+	"go.zerohttp.dev/zerohttp/v2/middleware/ratelimit"
+	"go.zerohttp.dev/zerohttp/v2/openapi"
 )
 
 // cacheImmutable is the Cache-Control value for Vite's content-hashed assets.

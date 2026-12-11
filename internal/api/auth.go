@@ -6,19 +6,19 @@ import (
 	"net/http"
 	"time"
 
-	zh "github.com/alexferl/zerohttp"
-	"github.com/alexferl/zerohttp/middleware/jwtauth"
-	"github.com/alexferl/zerohttp/middleware/ratelimit"
-	"github.com/alexferl/zerohttp/openapi"
+	zh "go.zerohttp.dev/zerohttp/v2"
+	"go.zerohttp.dev/zerohttp/v2/middleware/jwtauth"
+	"go.zerohttp.dev/zerohttp/v2/middleware/ratelimit"
+	"go.zerohttp.dev/zerohttp/v2/openapi"
 
-	"github.com/alexferl/zerohttp-example-fullstack/internal/auth"
-	"github.com/alexferl/zerohttp-example-fullstack/internal/store"
+	"go.zerohttp.dev/example-fullstack/internal/auth"
+	"go.zerohttp.dev/example-fullstack/internal/store"
 )
 
 // AuthHandler serves the authentication endpoints.
 type AuthHandler struct {
 	Store             store.DataStore
-	TokenStore        jwtauth.ConsumingStore
+	TokenStore        auth.TokenStore
 	JWT               jwtauth.Config
 	RateLimitStore    ratelimit.Store
 	RateLimit         int

@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"reflect"
 
-	"github.com/alexferl/zerohttp/middleware/jwtauth"
+	"go.zerohttp.dev/zerohttp/v2/middleware/jwtauth"
 )
 
 // userIDFromRequest returns the subject claim set by the JWT middleware.

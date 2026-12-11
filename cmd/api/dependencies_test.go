@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/alexferl/zerohttp-example-fullstack/internal/config"
-	"github.com/alexferl/zerohttp-example-fullstack/internal/store"
+	"go.zerohttp.dev/example-fullstack/internal/config"
+	"go.zerohttp.dev/example-fullstack/internal/store"
 )
 
 func TestNewDependenciesWithoutRedisOrMongo(t *testing.T) {
