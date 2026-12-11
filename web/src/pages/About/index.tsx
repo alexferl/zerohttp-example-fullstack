@@ -37,7 +37,7 @@ export const About: Component = () => {
           </a>
         </li>
         <li>
-          <a href="https://github.com/alexferl/zerohttp" target="_blank" rel="noreferrer">
+          <a href="https://github.com/zerohttp-dev/zerohttp" target="_blank" rel="noreferrer">
             zerohttp
           </a>
         </li>

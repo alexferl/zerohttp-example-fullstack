@@ -3,7 +3,7 @@ package api
 import (
 	"net/http"
 
-	"github.com/alexferl/zerohttp/middleware/jwtauth"
+	"go.zerohttp.dev/zerohttp/v2/middleware/jwtauth"
 )
 
 // SetAuthCookies writes the access and refresh cookies.

@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/alexferl/zerohttp/middleware/jwtauth"
+	"go.zerohttp.dev/zerohttp/v2/middleware/jwtauth"
 )
 
-func newTestStore() jwtauth.ConsumingStore {
+func newTestStore() TokenStore {
 	return NewTokenStore([]byte("test-secret-that-is-at-least-32-bytes!"), jwtauth.HS256Config{Issuer: "test"}, nil)
 }
 

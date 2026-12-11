@@ -5,14 +5,14 @@ import (
 	"errors"
 	"time"
 
-	redisratelimit "github.com/alexferl/zerohttp-contrib/middleware/ratelimit/redis"
-	zctracer "github.com/alexferl/zerohttp-contrib/middleware/tracer/otel"
-	zratelimit "github.com/alexferl/zerohttp/middleware/ratelimit"
+	redisratelimit "go.zerohttp.dev/contrib/middleware/ratelimit/redis/v2"
+	zctracer "go.zerohttp.dev/contrib/middleware/tracer/otel/v2"
+	zratelimit "go.zerohttp.dev/zerohttp/v2/middleware/ratelimit"
 
-	"github.com/alexferl/zerohttp-example-fullstack/internal/api"
-	"github.com/alexferl/zerohttp-example-fullstack/internal/auth"
-	"github.com/alexferl/zerohttp-example-fullstack/internal/config"
-	"github.com/alexferl/zerohttp-example-fullstack/internal/store"
+	"go.zerohttp.dev/example-fullstack/internal/api"
+	"go.zerohttp.dev/example-fullstack/internal/auth"
+	"go.zerohttp.dev/example-fullstack/internal/config"
+	"go.zerohttp.dev/example-fullstack/internal/store"
 )
 
 // defaultPublicRate and defaultAuthRate mirror the config defaults; they are

@@ -10,14 +10,14 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/alexferl/zerohttp-example-fullstack.git"
+    "url": "git+https://github.com/zerohttp-dev/example-fullstack.git"
   },
   "author": "alexferl",
   "license": "MIT",
   "bugs": {
-    "url": "https://github.com/alexferl/zerohttp-example-fullstack/issues"
+    "url": "https://github.com/zerohttp-dev/example-fullstack/issues"
   },
-  "homepage": "https://github.com/alexferl/zerohttp-example-fullstack#readme",
+  "homepage": "https://github.com/zerohttp-dev/example-fullstack#readme",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
