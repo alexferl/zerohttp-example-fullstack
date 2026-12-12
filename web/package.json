@@ -12,7 +12,7 @@
     "type": "git",
     "url": "git+https://github.com/zerohttp-dev/example-fullstack.git"
   },
-  "author": "alexferl",
+  "author": "zerohttp-dev",
   "license": "MIT",
   "bugs": {
     "url": "https://github.com/zerohttp-dev/example-fullstack/issues"
