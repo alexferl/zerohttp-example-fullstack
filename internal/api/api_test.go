@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"go.zerohttp.dev/zerohttp/v2/httpx"
+	"go.zerohttp.dev/zerohttp/v2/middleware/ratelimit"
 	"go.zerohttp.dev/zerohttp/v2/zhtest"
 
 	"go.zerohttp.dev/example-fullstack/internal/api"
@@ -695,8 +696,9 @@ func responseCookie(w *httptest.ResponseRecorder, name string) *http.Cookie {
 
 type denyRateLimitStore struct{}
 
-func (denyRateLimitStore) CheckAndRecord(context.Context, string, time.Time) (bool, int, time.Time) {
-	return false, 0, time.Time{}
+func (denyRateLimitStore) CheckAndRecord(context.Context, ratelimit.CheckRequest) (ratelimit.CheckResult, error) {
+	// The zero-value result denies the request.
+	return ratelimit.CheckResult{}, nil
 }
 
 func (denyRateLimitStore) Close() error { return nil }

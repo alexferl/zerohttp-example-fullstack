@@ -86,7 +86,7 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request, _ *openapi.
 	// cookies, making logout idempotent.
 	refreshName := h.JWT.Cookie.RefreshName
 	if refreshName == "" {
-		refreshName = jwtauth.DefaultCookieConfig.RefreshName
+		refreshName = jwtauth.DefaultCookieConfig().RefreshName
 	}
 	if c, err := r.Cookie(refreshName); err == nil && c.Value != "" {
 		if claims, err := h.TokenStore.Validate(r.Context(), c.Value); err == nil {
@@ -107,7 +107,7 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request, _ *openapi.
 func (h *AuthHandler) Refresh(w http.ResponseWriter, r *http.Request, _ *openapi.NoBody) (*openapi.NoContent, error) {
 	name := h.JWT.Cookie.RefreshName
 	if name == "" {
-		name = jwtauth.DefaultCookieConfig.RefreshName
+		name = jwtauth.DefaultCookieConfig().RefreshName
 	}
 
 	cookie, err := r.Cookie(name)
