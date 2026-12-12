@@ -11,7 +11,6 @@ import (
 	zh "go.zerohttp.dev/zerohttp/v2"
 	"go.zerohttp.dev/zerohttp/v2/healthcheck"
 	"go.zerohttp.dev/zerohttp/v2/httpx"
-	zl "go.zerohttp.dev/zerohttp/v2/log"
 	"go.zerohttp.dev/zerohttp/v2/metrics"
 	"go.zerohttp.dev/zerohttp/v2/middleware/compress"
 	"go.zerohttp.dev/zerohttp/v2/middleware/csrf"
@@ -97,7 +96,7 @@ func NewWithOptions(cfg config.Config, opts Options) (*zh.Server, error) {
 	}
 
 	appCfg := zh.Config{
-		Addr:            cfg.Addr,
+		HTTP:            zh.HTTPConfig{Addr: cfg.Addr},
 		SecurityHeaders: securityHeaders,
 		StaticCacheControl: func(name string, fallback bool) string {
 			// Vite emits content-hashed files under assets/, so they can be
@@ -194,7 +193,7 @@ func NewWithOptions(cfg config.Config, opts Options) (*zh.Server, error) {
 
 	jwtCfg := jwtauth.Config{
 		Store:          tokenStore,
-		Extractor:      jwtauth.HeaderOrCookieExtractor(jwtauth.DefaultCookieConfig.Name),
+		Extractor:      jwtauth.HeaderOrCookieExtractor(jwtauth.DefaultCookieConfig().Name),
 		RequiredClaims: []string{jwtauth.JWTClaimSubject},
 		// Only the credential-issuing endpoints are public; everything else
 		// in the group requires a valid access token.
@@ -203,8 +202,8 @@ func NewWithOptions(cfg config.Config, opts Options) (*zh.Server, error) {
 		RefreshTokenTTL: cfg.RefreshTokenTTL,
 		Cookie: jwtauth.CookieConfig{
 			Enabled:     true,
-			Name:        jwtauth.DefaultCookieConfig.Name,
-			RefreshName: jwtauth.DefaultCookieConfig.RefreshName,
+			Name:        jwtauth.DefaultCookieConfig().Name,
+			RefreshName: jwtauth.DefaultCookieConfig().RefreshName,
 			// Keep the access cookie off static asset requests.
 			Path:        "/api",
 			RefreshPath: "/api/auth",
@@ -295,9 +294,9 @@ func NewWithOptions(cfg config.Config, opts Options) (*zh.Server, error) {
 			// Never log the password. If it was auto-generated, tell the
 			// operator how to set one they can use.
 			app.Logger().Info("pprof enabled with an auto-generated password; set pprof.password to control it",
-				zl.F("username", pp.Auth.Username))
+				"username", pp.Auth.Username)
 		default:
-			app.Logger().Info("pprof enabled", zl.F("username", pp.Auth.Username))
+			app.Logger().Info("pprof enabled", "username", pp.Auth.Username)
 		}
 	}
 
@@ -340,7 +339,10 @@ func NewWithOptions(cfg config.Config, opts Options) (*zh.Server, error) {
 	// The SPA. Static() claims GET /, so it is registered last. Prefix matching
 	// is segment-aware in v1.5.0, so "/api/" covers "/api" and "/api/notes".
 	// Missing API and asset paths return 404 instead of the app shell.
-	app.Static(web.Dist, "dist", true, "/api/", "/assets/")
+	app.Static(web.Dist, "dist", zh.StaticConfig{
+		Fallback:    true,
+		APIPrefixes: []string{"/api/", "/assets/"},
+	})
 
 	return app, nil
 }

@@ -3,43 +3,15 @@ package main
 import (
 	"context"
 	"errors"
-	"time"
 
 	redisratelimit "go.zerohttp.dev/contrib/middleware/ratelimit/redis/v2"
 	zctracer "go.zerohttp.dev/contrib/middleware/tracer/otel/v2"
-	zratelimit "go.zerohttp.dev/zerohttp/v2/middleware/ratelimit"
 
 	"go.zerohttp.dev/example-fullstack/internal/api"
 	"go.zerohttp.dev/example-fullstack/internal/auth"
 	"go.zerohttp.dev/example-fullstack/internal/config"
 	"go.zerohttp.dev/example-fullstack/internal/store"
 )
-
-// defaultPublicRate and defaultAuthRate mirror the config defaults; they are
-// used when a programmatic Config leaves the rate at zero.
-func rateOrDefaults(cfg config.Config) (publicRate, authRate int) {
-	publicRate = cfg.RateLimitPublicRate
-	if publicRate == 0 {
-		publicRate = config.DefaultPublicRateLimit
-	}
-	authRate = cfg.RateLimitAuthRate
-	if authRate <= 0 {
-		authRate = config.DefaultAuthRateLimit
-	}
-	return publicRate, authRate
-}
-
-func windowOrDefaults(cfg config.Config) (publicWindow, authWindow time.Duration) {
-	publicWindow = cfg.RateLimitPublicWindow
-	if publicWindow <= 0 {
-		publicWindow = config.DefaultRateWindow
-	}
-	authWindow = cfg.RateLimitAuthWindow
-	if authWindow <= 0 {
-		authWindow = config.DefaultRateWindow
-	}
-	return publicWindow, authWindow
-}
 
 // newDependencies wires the optional Redis-backed stores, the MongoDB data
 // store, and the OpenTelemetry tracer. Without FULLSTACK_REDIS_URL,
@@ -94,19 +66,10 @@ func newDependencies(ctx context.Context, cfg config.Config) (api.Options, func(
 			return fail(err)
 		}
 
-		publicRate, authRate := rateOrDefaults(cfg)
-		publicWindow, authWindow := windowOrDefaults(cfg)
-
 		opts.PublicRateLimitStore = redisratelimit.New(client, redisratelimit.Config{
-			Algorithm: zratelimit.TokenBucket,
-			Rate:      publicRate,
-			Window:    publicWindow,
 			KeyPrefix: cfg.RedisKeyPrefix + "ratelimit:api:",
 		})
 		opts.RateLimitStore = redisratelimit.New(client, redisratelimit.Config{
-			Algorithm: zratelimit.TokenBucket,
-			Rate:      authRate,
-			Window:    authWindow,
 			KeyPrefix: cfg.RedisKeyPrefix + "ratelimit:auth:",
 		})
 		opts.Revocation = auth.NewRedisRevocation(client, cfg.RedisKeyPrefix)
